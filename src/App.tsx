@@ -28,6 +28,16 @@ function App(){
   const navigate=useNavigate();
 
   useEffect(()=>{
+    const path=location.pathname;
+    if(path==="/") setSection("overview");
+    else if(path==="/received") setSection("received");
+    else if(path==="/sent") setSection("sent");
+    else if(path==="/handoffs"||path.startsWith("/handoffs/")) setSection("handoffs");
+    else if(path==="/patients") setSection("patients");
+    else if(path==="/new-handoff") setSection("handoffs");
+  },[location.pathname]);
+
+  useEffect(()=>{
     if(!supabase){setLoading(false);return}
     supabase.auth.getSession().then(({data})=>{setUser(data.session?.user?{id:data.session.user.id,email:data.session.user.email}:null);setLoading(false)});
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{setUser(session?.user?{id:session.user.id,email:session.user.email}:null);});
@@ -120,7 +130,7 @@ function App(){
     {id:"handoffs",label:"All handoffs",icon:ClipboardList},
     {id:"patients",label:"Patients",icon:Users},
   ];
-  const pathId=location.pathname.split("/")[2];
+  const pathId=location.pathname.startsWith("/handoffs/")?location.pathname.split("/")[2]:null;
   const currentHandoff=pathId?handoffs.find(h=>h.id===pathId):selected;
   return <div className="app-shell flex min-h-screen bg-canvas">
     <aside className="sidebar hidden md:flex flex-col px-4 py-5">
