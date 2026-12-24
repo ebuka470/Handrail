@@ -286,7 +286,9 @@ function HandoffDetail({handoff:h,facility,online,onBack,onNotice,onRefresh}:{ha
   if(!supabase||!version)return;
   setBusy(true);
   try{
-    const queued=await queueAcknowledgement(h.id,version.version_number);
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session?.user)throw new Error("Sign in again before syncing this acknowledgement.");
+    const queued=await queueAcknowledgement(h.id,version.version_number,session.user.id);
     notifySyncQueueChanged();
     if(!online){
       setBusy(false);
@@ -302,7 +304,7 @@ function HandoffDetail({handoff:h,facility,online,onBack,onNotice,onRefresh}:{ha
     setBusy(false);
     if(error){
       const status=(error as {status?:number}).status;
-      if(status&&status>=400&&status<500){
+      if(status&&status>=400&&status<500&&status!==401&&status!==403){
         await removePendingAcknowledgement(queued.eventId);
         notifySyncQueueChanged();
         onNotice({kind:"error",text:error.message});
