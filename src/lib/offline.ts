@@ -1,5 +1,6 @@
 export type PendingAcknowledgement = {
   eventId: string;
+  actorId: string;
   handoffId: string;
   version: number;
   queuedAt: string;
@@ -30,6 +31,7 @@ function openDatabase(): Promise<IDBDatabase> {
 export async function queueAcknowledgement(
   handoffId: string,
   version: number,
+  actorId: string,
 ): Promise<PendingAcknowledgement> {
   const db = await openDatabase();
   try {
@@ -40,10 +42,11 @@ export async function queueAcknowledgement(
       const request = store.getAll();
       request.onsuccess = () => {
         const items = request.result as PendingAcknowledgement[];
-        result = items.find((item) => item.handoffId === handoffId && item.version === version) ?? null;
+        result = items.find((item) => item.handoffId === handoffId && item.version === version && item.actorId === actorId) ?? null;
         if (!result) {
           result = {
             eventId: crypto.randomUUID(),
+            actorId,
             handoffId,
             version,
             queuedAt: new Date().toISOString(),
