@@ -7,6 +7,7 @@ Handrail helps facilities create structured referral handoffs, securely share su
 > **Safety status:** This is a Phase 1–2 development build. It is not validated for real patient care. Use synthetic data only. Do not enter real patient information.
 
 ## Stack
+
 - React 19 + TypeScript + Vite
 - Tailwind CSS
 - Supabase PostgreSQL, Auth, RLS and private Storage
@@ -14,6 +15,7 @@ Handrail helps facilities create structured referral handoffs, securely share su
 - Vercel deployment
 
 ## Phase 1–2 included
+
 - Email/password authentication
 - Facility workspace creation and owner membership
 - Facility directory for selecting referral destinations
@@ -27,25 +29,39 @@ Handrail helps facilities create structured referral handoffs, securely share su
 - RLS policies and database-side authorization checks
 
 ## Not yet included
+
 QR transfer and cryptographic package protocol, offline queue/synchronization, AI extraction and review, clarification requests, follow-ups, patient portal, staff invitations, and production hardening are later phases.
 
 ## Local development
+
 1. Install Node.js 22 or later.
 2. Copy `.env.example` to `.env`.
 3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
-4. Run `npm install` then `npm run dev`.
+4. Install and run:
 
-Build with `npm run build`.
+```bash
+npm install
+npm run dev
+```
+
+Build:
+
+```bash
+npm run build
+```
 
 ## Database
+
 The Phase 1–2 schema is provisioned in the Handrail Supabase project. SQL migration source is in `supabase/migrations`.
 
 The browser only uses a Supabase publishable key. Never put a secret/service-role key in Vite environment variables or source control.
 
 ## Deployment
+
 Connect this repository to Vercel. Set the two Vite environment variables in the Vercel project for Production, Preview and Development, then deploy the `main` branch.
 
 ## Security notes
+
 - RLS is enabled on all application tables in the exposed `public` schema.
 - Facility membership checks are performed server-side in Postgres.
 - Clinical version rows are immutable from the browser client.
