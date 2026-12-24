@@ -31,7 +31,7 @@ Handrail helps facilities create structured referral handoffs, securely share su
 ## Phase 3–4 progress
 
 - Phase 3 QR clinical transfer is intentionally not enabled yet. The encrypted package, sender authenticity, recipient key provisioning, key rotation/revocation, expiry and replay protection must be reviewed as one protocol before a QR can carry patient information.
-- Phase 4 adds a PWA app-shell cache and an IndexedDB queue for receipt acknowledgements. Queue entries contain only a handoff ID, version number, event ID and timestamp; optional notes and clinical records are not stored offline.
+- Phase 4 adds a PWA app-shell cache and an IndexedDB queue for receipt acknowledgements. The queue can be used only for a handoff already loaded in the active session; it does not support cold-start offline access. Queue entries contain only a handoff ID, version number, event ID and timestamp; optional notes and clinical records are not stored offline.
 - Acknowledgements queued offline are visibly pending and are not shown as server-confirmed until the server accepts the idempotent sync event.
 - Supabase API/Auth/Storage/Function responses are never cached by the service worker.
 - QR protocol security gate: [Phase 3 transfer requirements](docs/phase-3-qr-transfer-security-gate.md)
