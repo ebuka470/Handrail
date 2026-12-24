@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           acknowledged_at: string
           acknowledged_by: string
+          client_event_id: string | null
           facility_id: string
           handoff_id: string
           handoff_version_id: string
@@ -28,6 +29,7 @@ export type Database = {
         Insert: {
           acknowledged_at?: string
           acknowledged_by: string
+          client_event_id?: string | null
           facility_id: string
           handoff_id: string
           handoff_version_id: string
@@ -37,6 +39,7 @@ export type Database = {
         Update: {
           acknowledged_at?: string
           acknowledged_by?: string
+          client_event_id?: string | null
           facility_id?: string
           handoff_id?: string
           handoff_version_id?: string
@@ -458,6 +461,15 @@ export type Database = {
       acknowledge_handoff: {
         Args: {
           acknowledgement_note?: string
+          target_handoff: string
+          target_version: number
+        }
+        Returns: undefined
+      }
+      acknowledge_handoff_synced: {
+        Args: {
+          acknowledgement_note?: string
+          client_event_id: string
           target_handoff: string
           target_version: number
         }
