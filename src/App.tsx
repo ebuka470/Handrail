@@ -22,6 +22,7 @@ function App(){
   const [search,setSearch]=useState("");
   const [notice,setNotice]=useState<{kind:"error"|"success";text:string}|null>(null);
   const [busy,setBusy]=useState(false);
+  const [reloadKey,setReloadKey]=useState(0);
   const [showFacilityMenu,setShowFacilityMenu]=useState(false);
   const location=useLocation();
   const navigate=useNavigate();
@@ -71,9 +72,9 @@ function App(){
       setPatients((p.data??[]) as Patient[]);
     })();
     return ()=>{alive=false};
-  },[facility,section,selected]);
+  },[facility,section,selected,reloadKey]);
 
-  const refresh=()=>setSection(s=>s);
+  const refresh=()=>setReloadKey(v=>v+1);
   const filtered=useMemo(()=>handoffs.filter(h=>{
     const text=[h.patient?.given_name,h.patient?.family_name,h.sender?.name,h.recipient?.name,h.id].join(" ").toLowerCase();
     return text.includes(search.toLowerCase());
@@ -104,7 +105,7 @@ function App(){
       requested_action:data.requested_action||null,urgency:data.urgency||"routine",observations:{}
     });
     setBusy(false);if(error){setNotice({kind:"error",text:error.message});return}
-    setNotice({kind:"success",text:"Handoff draft created."});setSection("handoffs");setSelected(null);refresh();navigate("/handoffs/"+id);
+    setNotice({kind:"success",text:"Handoff draft created."});setSection("handoffs");setSelected(null);refresh();navigate("/handoffs");
   }
 
   if(!isSupabaseConfigured)return <ConfigScreen/>;
