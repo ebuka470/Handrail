@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, Bell, Building2, Check, ChevronDown, CircleHelp, ClipboardList, FileText, HeartPulse, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, ShieldCheck, Stethoscope, Users, X, Clock3, AlertCircle, Upload, Paperclip, RefreshCw } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { getPendingAcknowledgements, notifySyncQueueChanged, queueAcknowledgement, removePendingAcknowledgement } from "./lib/offline";
+import { flushPendingAcknowledgements } from "./lib/sync";
 import type { Facility, Patient, Handoff, HandoffVersion, DocumentRow } from "./types";
 
 type User = { id:string; email?:string };
@@ -22,6 +24,8 @@ function App(){
   const [search,setSearch]=useState("");
   const [notice,setNotice]=useState<{kind:"error"|"success";text:string}|null>(null);
   const [busy,setBusy]=useState(false);
+  const [online,setOnline]=useState(()=>typeof navigator==="undefined"?true:navigator.onLine);
+  const [pendingSync,setPendingSync]=useState(0);
   const [reloadKey,setReloadKey]=useState(0);
   const [showFacilityMenu,setShowFacilityMenu]=useState(false);
   const location=useLocation();
@@ -83,6 +87,37 @@ function App(){
     })();
     return ()=>{alive=false};
   },[facility,section,selected,reloadKey]);
+
+  useEffect(()=>{
+    const update=()=>setOnline(navigator.onLine);
+    window.addEventListener("online",update);
+    window.addEventListener("offline",update);
+    return ()=>{window.removeEventListener("online",update);window.removeEventListener("offline",update)};
+  },[]);
+
+  useEffect(()=>{
+    if(!user)return;
+    let alive=true;
+    const updateQueue=()=>{getPendingAcknowledgements().then(items=>{if(alive)setPendingSync(items.length)}).catch(()=>{if(alive)setPendingSync(0)})};
+    updateQueue();
+    window.addEventListener("handrail:sync-queue-changed",updateQueue);
+    return ()=>{alive=false;window.removeEventListener("handrail:sync-queue-changed",updateQueue)};
+  },[user]);
+
+  useEffect(()=>{
+    if(!user||!supabase||!online)return;
+    let alive=true;
+    (async()=>{
+      try{
+        const synced=await flushPendingAcknowledgements(supabase);
+        const pending=await getPendingAcknowledgements();
+        if(alive){setPendingSync(pending.length);if(synced>0)setReloadKey(v=>v+1)}
+      }catch{
+        if(alive)setNotice({kind:"error",text:"Offline actions are saved on this device and will retry when the connection is available."});
+      }
+    })();
+    return ()=>{alive=false};
+  },[user,online]);
 
   const refresh=()=>setReloadKey(v=>v+1);
   const filtered=useMemo(()=>handoffs.filter(h=>{
@@ -159,14 +194,14 @@ function App(){
           <div className="hidden md:block"><p className="text-xs font-semibold text-slate-400">Facility workspace</p><div className="relative mt-0.5"><button onClick={()=>setShowFacilityMenu(!showFacilityMenu)} className="flex items-center gap-2 text-sm font-bold text-ink">{facility.name}<ChevronDown size={14}/></button>{showFacilityMenu&&<div className="absolute left-0 top-8 z-30 w-64 rounded-xl border bg-white p-2 shadow-soft">{facilities.map(f=><button key={f.id} onClick={()=>{setFacility(f);setShowFacilityMenu(false)}} className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50">{f.name}</button>)}</div>}</div></div>
         </div>
         <div className="flex items-center gap-3">
-          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500 sm:flex"><span className="h-2 w-2 rounded-full bg-mint"/>{user.email}</div>
+          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500 sm:flex"><span className={`h-2 w-2 rounded-full ${online?"bg-mint":"bg-red-500"}`}/>{user.email}</div><div className={`rounded-full px-3 py-2 text-[11px] font-bold ${online?"bg-emerald-50 text-emerald-700":"bg-red-50 text-red-700"}`}>{online?"Online":"Offline"}{pendingSync>0?` · ${pendingSync} pending`: ""}</div>
           <button className="relative rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500" onClick={()=>setNotice({kind:"success",text:"You're all caught up."})}><Bell size={17}/></button>
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">{initials(facility.name)}</div>
         </div>
       </header>
       <main className="main-content mx-auto w-full max-w-[1440px] flex-1 px-8 py-7">
         {notice&&<div className={`mb-5 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${notice.kind==="error"?"border-red-200 bg-red-50 text-red-700":"border-emerald-200 bg-emerald-50 text-emerald-800"}`}><span className="flex-1">{notice.text}</span><button onClick={()=>setNotice(null)}><X size={16}/></button></div>}
-        {pathId&&currentHandoff?<HandoffDetail handoff={currentHandoff} facility={facility} onBack={()=>navigate("/handoffs")} onNotice={setNotice} onRefresh={refresh}/>:null}
+        {pathId&&currentHandoff?<HandoffDetail handoff={currentHandoff} facility={facility} online={online} onBack={()=>navigate("/handoffs")} onNotice={setNotice} onRefresh={refresh}/>:null}
         {!pathId&&section==="overview"?<Overview facility={facility} counts={counts} handoffs={handoffs} onNavigate={s=>{setSection(s);navigate("/"+(s==="overview"?"":s))}} onSelect={h=>navigate("/handoffs/"+h.id)}/>:null}
         {!pathId&&["received","sent","handoffs"].includes(section)?<HandoffList section={section} facility={facility} handoffs={filtered} search={search} setSearch={setSearch} onSelect={h=>navigate("/handoffs/"+h.id)} onNew={()=>navigate("/new-handoff")}/>:null}
         {!pathId&&section==="patients"?<PatientList patients={patients} onCreate={createPatient} busy={busy}/>:null}
@@ -242,12 +277,49 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
  </div><aside className="space-y-4"><section className="panel p-5"><SectionTitle number="03" title="Priority" text="Set the urgency communicated by the referring clinician."/><div className="mt-4 space-y-2">{[{v:"routine",l:"Routine",d:"Standard referral"},{v:"soon",l:"Soon",d:"Timely review requested"},{v:"urgent",l:"Urgent",d:"Prompt clinical attention"},{v:"emergency",l:"Emergency",d:"Immediate escalation required"}].map(x=><label key={x.v} className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${form.urgency===x.v?"border-brand-300 bg-brand-50":"border-slate-100"}`}><input type="radio" name="urgency" value={x.v} checked={form.urgency===x.v} onChange={()=>setForm({...form,urgency:x.v})}/><span><span className="block text-sm font-bold">{x.l}</span><span className="text-[11px] text-slate-400">{x.d}</span></span></label>)}</div></section><div className="rounded-xl border border-blue-100 bg-blue-50 p-4"><div className="flex items-center gap-2 text-sm font-bold text-brand-700"><ShieldCheck size={16}/>Clinician review required</div><p className="mt-2 text-xs leading-5 text-slate-600">This creates a draft only. Review the content and attached documents before dispatch. AI review and QR transfer are in later phases.</p></div><button className="btn-primary w-full" disabled={busy||!patients.length||!destinations.length}>{busy?"Saving draft…":"Save handoff draft"}</button></aside></form></>
 }
 function SectionTitle({number,title,text}:{number:string;title:string;text:string}){return <div className="flex items-start gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-xs font-extrabold text-brand-600">{number}</span><div><h2 className="font-extrabold text-ink">{title}</h2><p className="mt-1 text-xs leading-5 text-slate-400">{text}</p></div></div>}
-function HandoffDetail({handoff:h,facility,onBack,onNotice,onRefresh}:{handoff:Handoff;facility:Facility;onBack:()=>void;onNotice:(n:{kind:"error"|"success";text:string})=>void;onRefresh:()=>void}){
+function HandoffDetail({handoff:h,facility,online,onBack,onNotice,onRefresh}:{handoff:Handoff;facility:Facility;online:boolean;onBack:()=>void;onNotice:(n:{kind:"error"|"success";text:string})=>void;onRefresh:()=>void}){
  const [version,setVersion]=useState<HandoffVersion|null>(null);const [documents,setDocuments]=useState<DocumentRow[]>([]);const [busy,setBusy]=useState(false);const [note,setNote]=useState("");const [history,setHistory]=useState<HandoffVersion[]>([]);
  const isSender=h.sender_facility_id===facility.id;
  useEffect(()=>{let alive=true;(async()=>{if(!supabase)return;const {data,error}=await supabase.from("handoff_versions").select("*").eq("handoff_id",h.id).order("version_number",{ascending:false});if(error){onNotice({kind:"error",text:error.message});return}if(!alive)return;setHistory((data??[]) as HandoffVersion[]);const current=(data??[]).find((v:any)=>v.version_number===h.current_version)??data?.[0];setVersion((current??null) as HandoffVersion|null);if(current){const {data:docs}=await supabase.from("documents").select("*").eq("handoff_version_id",current.id).order("created_at");if(alive)setDocuments((docs??[]) as DocumentRow[])}})();return()=>{alive=false}},[h.id,h.current_version]);
  async function dispatch(){if(!supabase)return;setBusy(true);const {error}=await supabase.rpc("dispatch_handoff",{target_handoff:h.id});setBusy(false);if(error)onNotice({kind:"error",text:error.message});else{onNotice({kind:"success",text:"Handoff dispatched."});onRefresh()}}
- async function acknowledge(){if(!supabase)return;setBusy(true);const {error}=await supabase.rpc("acknowledge_handoff",{target_handoff:h.id,target_version:version?.version_number,note:note||null});setBusy(false);if(error)onNotice({kind:"error",text:error.message});else{onNotice({kind:"success",text:"Receipt acknowledged for version "+version?.version_number+"."});onRefresh()}}
+ async function acknowledge(){
+  if(!supabase||!version)return;
+  setBusy(true);
+  try{
+    const queued=await queueAcknowledgement(h.id,version.version_number);
+    notifySyncQueueChanged();
+    if(!online){
+      setBusy(false);
+      onNotice({kind:"success",text:"Receipt acknowledgement saved on this device. It is not yet recorded by the receiving server; it will sync when online. Any note was not saved offline."});
+      return;
+    }
+    const {error}=await supabase.rpc("acknowledge_handoff_synced",{
+      target_handoff:h.id,
+      target_version:version.version_number,
+      client_event_id:queued.eventId,
+      acknowledgement_note:note||null
+    });
+    setBusy(false);
+    if(error){
+      const status=(error as {status?:number}).status;
+      if(status&&status>=400&&status<500){
+        await removePendingAcknowledgement(queued.eventId);
+        notifySyncQueueChanged();
+        onNotice({kind:"error",text:error.message});
+      }else{
+        onNotice({kind:"success",text:"Connection interrupted. The acknowledgement is queued on this device and will retry. It is not yet confirmed by the server."});
+      }
+      return;
+    }
+    await removePendingAcknowledgement(queued.eventId);
+    notifySyncQueueChanged();
+    onNotice({kind:"success",text:"Receipt acknowledged for version "+version.version_number+"."});
+    onRefresh();
+  }catch(error){
+    setBusy(false);
+    onNotice({kind:"error",text:error instanceof Error?error.message:"Could not save the offline acknowledgement."});
+  }
+ }
  async function upload(file:File){if(!supabase||!version)return;if(file.size>15*1024*1024){onNotice({kind:"error",text:"Files must be 15 MB or smaller."});return}setBusy(true);const ext=file.name.split(".").pop()?.toLowerCase()||"file";const path=`${h.id}/v${version.version_number}/${crypto.randomUUID()}.${ext}`;const {error:uploadError}=await supabase.storage.from("handoff-documents").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});if(uploadError){setBusy(false);onNotice({kind:"error",text:uploadError.message});return}const {error:rowError}=await supabase.from("documents").insert({handoff_version_id:version.id,uploaded_by:(await supabase.auth.getUser()).data.user?.id,storage_path:path,file_name:file.name,mime_type:file.type||"application/octet-stream",file_size:file.size,status:"available"});setBusy(false);if(rowError){onNotice({kind:"error",text:rowError.message});return}const {data}=await supabase.from("documents").select("*").eq("handoff_version_id",version.id);setDocuments((data??[]) as DocumentRow[]);onNotice({kind:"success",text:"Document uploaded to private storage."})}
  async function download(doc:DocumentRow){const {data,error}=await supabase!.storage.from("handoff-documents").createSignedUrl(doc.storage_path,60);if(error)onNotice({kind:"error",text:error.message});else window.open(data.signedUrl,"_blank","noopener,noreferrer")}
  if(!version)return <div className="panel p-8">Loading handoff details…</div>;
@@ -257,8 +329,8 @@ function HandoffDetail({handoff:h,facility,onBack,onNotice,onRefresh}:{handoff:H
  <section className="panel p-5 sm:p-6"><h2 className="font-extrabold">Version history</h2><div className="mt-4 space-y-3">{history.map(v=><button key={v.id} onClick={()=>setVersion(v)} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left ${v.id===version.id?"border-brand-200 bg-brand-50":"border-slate-100"}`}><span className="rounded-lg bg-white px-2.5 py-1 text-xs font-extrabold text-brand-600">v{v.version_number}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{v.referral_reason}</span><span className="text-[11px] text-slate-400">{fmtDate(v.created_at)}</span></span>{v.id===version.id&&<Check size={16} className="text-brand-600"/>}</button>)}</div><p className="mt-3 text-[11px] text-slate-400">Clinical versions are immutable. A later update will create a new version rather than overwrite this one.</p></section></div>
  <aside className="space-y-4"><section className="panel p-5"><h2 className="font-extrabold">Handoff progress</h2><div className="mt-4 space-y-3">{["draft","dispatched","in_transit","received","acknowledged"].map((s,i)=>{const order=["draft","dispatched","in_transit","received","acknowledged"];const done=order.indexOf(h.status)>=i;return <div key={s} className="flex items-center gap-3"><span className={`flex h-6 w-6 items-center justify-center rounded-full ${done?"bg-emerald-100 text-emerald-700":"bg-slate-100 text-slate-400"}`}>{done?<Check size={13}/>:<span className="text-[10px]">{i+1}</span>}</span><span className={`text-sm capitalize ${done?"font-bold text-ink":"text-slate-400"}`}>{statusLabel(s)}</span></div>})}</div></section>
  {isSender&&h.status==="draft"?<section className="panel p-5"><h2 className="font-extrabold">Ready to dispatch?</h2><p className="mt-2 text-xs leading-5 text-slate-500">Confirm that a clinician has reviewed the information and documents. Dispatch creates a traceable transfer record.</p><button onClick={dispatch} disabled={busy} className="btn-primary mt-4 w-full">{busy?"Working…":"Dispatch handoff"}</button></section>:null}
- {!isSender&&["dispatched","in_transit","received","acknowledged"].includes(h.status)&&<section className="panel p-5"><h2 className="font-extrabold">Acknowledge receipt</h2><p className="mt-2 text-xs leading-5 text-slate-500">Acknowledgement confirms this version was received. It does not mean the referral has been clinically accepted or that responsibility has transferred.</p><label className="label mt-4">Optional note</label><textarea className="field min-h-[70px]" value={note} onChange={e=>setNote(e.target.value)} placeholder="Receipt note…"/><button onClick={acknowledge} disabled={busy||history.some(v=>v.version_number===version.version_number&&false)} className="btn-primary mt-3 w-full">Acknowledge v{version.version_number}</button></section>}
- <div className="rounded-xl border border-amber-100 bg-amber-50 p-4"><div className="flex items-center gap-2 text-xs font-bold text-amber-800"><AlertCircle size={15}/>Demo / MVP limitation</div><p className="mt-2 text-[11px] leading-5 text-amber-800/80">QR transfer, offline synchronization, AI review, clarification requests and follow-up workflows are not enabled in this phase. Do not use this build for real patient care.</p></div></aside></div></>
+ {!isSender&&["dispatched","in_transit","received","acknowledged"].includes(h.status)&&<section className="panel p-5"><h2 className="font-extrabold">Acknowledge receipt</h2><p className="mt-2 text-xs leading-5 text-slate-500">Acknowledgement confirms receipt of this version, not clinical acceptance or transfer of responsibility. Offline acknowledgements remain pending until the server confirms synchronization.</p><label className="label mt-4">Optional note</label><textarea className="field min-h-[70px]" value={note} onChange={e=>setNote(e.target.value)} placeholder="Receipt note…"/><button onClick={acknowledge} disabled={busy||history.some(v=>v.version_number===version.version_number&&false)} className="btn-primary mt-3 w-full">Acknowledge v{version.version_number}</button></section>}
+ <div className="rounded-xl border border-amber-100 bg-amber-50 p-4"><div className="flex items-center gap-2 text-xs font-bold text-amber-800"><AlertCircle size={15}/>Development build</div><p className="mt-2 text-[11px] leading-5 text-amber-800/80">The app shell and minimal receipt-acknowledgement queue work offline. Patient records and documents are not cached for offline access. QR clinical transfer and its facility key-verification protocol are not enabled. Do not use this build for real patient care.</p></div></aside></div></>
 }
 function Info({label,value}:{label:string;value:string}){return <div className="rounded-xl bg-slate-50 p-3"><p className="label">{label}</p><p className="text-sm font-semibold">{value}</p></div>}
 export default App;
