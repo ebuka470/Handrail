@@ -9,12 +9,15 @@ export function flushPendingAcknowledgements(client: SupabaseClient): Promise<nu
 
   activeSync = (async () => {
     let synced = 0;
+    const { data: authData, error: authError } = await client.auth.getUser();
+    if (authError || !authData.user) return 0;
     const pending = (await getPendingAcknowledgements()).sort(
       (a, b) => a.queuedAt.localeCompare(b.queuedAt),
     );
 
     for (const item of pending) {
       if (!navigator.onLine) break;
+      if (item.actorId !== authData.user.id) continue;
       const { error } = await client.rpc("acknowledge_handoff_synced", {
         target_handoff: item.handoffId,
         target_version: item.version,
