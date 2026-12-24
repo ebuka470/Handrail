@@ -1,0 +1,13 @@
+{
+  "name": "Handrail — Clinical Handoffs",
+  "short_name": "Handrail",
+  "description": "Offline-capable clinical handoff and referral coordination.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4F6FA",
+  "theme_color": "#174EA6",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
