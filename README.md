@@ -26,11 +26,18 @@ Handrail helps facilities create structured referral handoffs, securely share su
 - Private PDF/image document uploads
 - Receiving facility view and version-specific receipt acknowledgement
 - Audit events for key workflow actions
+
+## Phase 3–4 progress
+
+- Phase 3 QR clinical transfer is intentionally not enabled yet. The encrypted package, sender authenticity, recipient key provisioning, key rotation/revocation, expiry and replay protection must be reviewed as one protocol before a QR can carry patient information.
+- Phase 4 adds a PWA app-shell cache and an IndexedDB queue for receipt acknowledgements. Queue entries contain only a handoff ID, version number, event ID and timestamp; optional notes and clinical records are not stored offline.
+- Acknowledgements queued offline are visibly pending and are not shown as server-confirmed until the server accepts the idempotent sync event.
+- Supabase API/Auth/Storage/Function responses are never cached by the service worker.
 - RLS policies and database-side authorization checks
 
 ## Not yet included
 
-QR transfer and cryptographic package protocol, offline queue/synchronization, AI extraction and review, clarification requests, follow-ups, patient portal, staff invitations, and production hardening are later phases.
+AI extraction and review, clarification requests, follow-ups, patient portal, staff invitations, and production hardening are later phases. QR clinical transfer remains blocked on the facility key-management and cryptographic protocol review.
 
 ## Local development
 
