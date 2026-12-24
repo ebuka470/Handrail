@@ -26,6 +26,7 @@ export function flushPendingAcknowledgements(client: SupabaseClient): Promise<nu
         // A server-side validation error must not be replayed forever.
         // Network/5xx failures stay queued for a later retry.
         const status = (error as { status?: number }).status;
+        if (status === 401 || status === 403) break;
         if (status && status >= 400 && status < 500) {
           await removePendingAcknowledgement(item.eventId);
           continue;
