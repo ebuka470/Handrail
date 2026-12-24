@@ -26,6 +26,7 @@ Handrail helps facilities create structured referral handoffs, securely share su
 - Private PDF/image document uploads
 - Receiving facility view and version-specific receipt acknowledgement
 - Audit events for key workflow actions
+- RLS policies and database-side authorization checks
 
 ## Phase 3–4 progress
 
@@ -33,7 +34,7 @@ Handrail helps facilities create structured referral handoffs, securely share su
 - Phase 4 adds a PWA app-shell cache and an IndexedDB queue for receipt acknowledgements. Queue entries contain only a handoff ID, version number, event ID and timestamp; optional notes and clinical records are not stored offline.
 - Acknowledgements queued offline are visibly pending and are not shown as server-confirmed until the server accepts the idempotent sync event.
 - Supabase API/Auth/Storage/Function responses are never cached by the service worker.
-- RLS policies and database-side authorization checks
+- QR protocol security gate: [Phase 3 transfer requirements](docs/phase-3-qr-transfer-security-gate.md)
 
 ## Not yet included
 
