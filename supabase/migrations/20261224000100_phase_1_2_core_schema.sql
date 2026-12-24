@@ -1,5 +1,0 @@
--- Phase 1–2 schema was applied to the hosted Handrail project through Supabase migrations.
--- This source snapshot records the initial database contract.
--- The hosted migration is named phase_1_2_core_schema; follow-up hardening and directory policies
--- are recorded in 20261224000200_phase_1_2_security_and_directory.sql.
--- See the Supabase project migration history for the exact applied migration bodies.
