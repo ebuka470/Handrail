@@ -105,8 +105,8 @@ Deno.serve(async (req: Request) => {
 
       let member = false;
       if (userId) {
-        const { data: membership } = await admin.from("facility_memberships").select("id")
-          .eq("facility_id", transfer.recipient_facility_id).eq("user_id", userId).eq("active", true).maybeSingle();
+        const { data: membership } = await admin.from("facility_memberships").select("id,role")
+          .eq("facility_id", transfer.recipient_facility_id).eq("user_id", userId).eq("active", true).in("role", ["owner","admin","clinician","coordinator"]).maybeSingle();
         member = Boolean(membership);
       }
       if (!transfer.guest_access_enabled && !member) {
@@ -163,7 +163,7 @@ Deno.serve(async (req: Request) => {
         if (transfer.authorized_user_id !== userId) return response(403, { error: "This receipt belongs to a different signed-in receiver." });
         const { data: membership } = await admin.from("facility_memberships").select("id")
           .eq("facility_id", transfer.recipient_facility_id)
-          .eq("user_id", transfer.authorized_user_id).eq("active", true).maybeSingle();
+          .eq("user_id", transfer.authorized_user_id).eq("active", true).in("role", ["owner","admin","clinician","coordinator"]).maybeSingle();
         if (!membership) return response(403, { error: "Receiving-facility membership is no longer active." });
         assuranceLevel = "authenticated_member";
       } else {
