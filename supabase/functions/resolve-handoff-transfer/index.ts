@@ -117,7 +117,7 @@ Deno.serve(async (req: Request) => {
 
       const grant = randomToken(32);
       const grantExpiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-      const { error: updateError } = await admin.from("handoff_transfers").update({
+      const { data: updatedTransfer, error: updateError } = await admin.from("handoff_transfers").update({
         status: "authorized",
         secret_hash: null,
         secret_salt: null,
@@ -128,8 +128,9 @@ Deno.serve(async (req: Request) => {
         failed_attempts: 0,
         locked_until: null,
         updated_at: new Date().toISOString(),
-      }).eq("id", transfer.id).eq("status", "created");
+      }).eq("id", transfer.id).eq("status", "created").select("id").maybeSingle();
       if (updateError) return response(500, { error: "Could not authorize this transfer. Contact the sender for a new link." });
+      if (!updatedTransfer) return response(409, { error: "This transfer was already unlocked or revoked. Ask the sender for a new link." });
 
       await admin.from("audit_events").insert({
         facility_id: transfer.recipient_facility_id,
@@ -178,6 +179,15 @@ Deno.serve(async (req: Request) => {
         .select("id,version_number").eq("id", transfer.handoff_version_id).single();
       if (!handoff || !version || handoff.status === "cancelled" || handoff.current_version !== version.version_number) {
         return response(409, { error: "This handoff version is no longer available for acknowledgement." });
+      }
+
+      const { data: stillAuthorized } = await admin.from("handoff_transfers")
+        .select("status,grant_hash,grant_expires_at")
+        .eq("id", transfer.id).single();
+      if (!stillAuthorized || stillAuthorized.status !== "authorized" ||
+          stillAuthorized.grant_hash !== transfer.grant_hash ||
+          Date.now() > Date.parse(stillAuthorized.grant_expires_at)) {
+        return response(403, { error: "This transfer was revoked or its access grant expired." });
       }
 
       const { data: inserted, error: insertError } = await admin.from("acknowledgements").insert({
@@ -275,6 +285,14 @@ Deno.serve(async (req: Request) => {
         event_type: "handoff.transfer_accessed",
         event_data: { transfer_id: transfer.id, version: version.version_number, assurance: transfer.authorized_user_id ? "authenticated_facility_member_plus_passcode" : "guest_passcode_possession" },
       });
+      const { data: latestTransfer } = await admin.from("handoff_transfers")
+        .select("status,grant_hash,grant_expires_at")
+        .eq("id", transfer.id).single();
+      if (!latestTransfer || latestTransfer.status !== "authorized" ||
+          latestTransfer.grant_hash !== transfer.grant_hash ||
+          Date.now() > Date.parse(latestTransfer.grant_expires_at)) {
+        return response(403, { error: "This transfer was revoked or its access grant expired." });
+      }
       return response(200, {
         handoff: { id: handoff.id, status: handoff.status, version: version.version_number },
         sender_facility: transfer.sender_facility_id,
