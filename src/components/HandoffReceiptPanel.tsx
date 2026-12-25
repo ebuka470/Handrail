@@ -10,7 +10,7 @@ type Receipt = {
   facilities?: { name: string } | { name: string }[] | null;
 };
 
-export default function HandoffReceiptPanel({ handoffId, versionId }: { handoffId: string; versionId: string }) {
+export default function HandoffReceiptPanel({ handoffId, versionId, versionNumber }: { handoffId: string; versionId: string; versionNumber: number }) {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -35,6 +35,6 @@ export default function HandoffReceiptPanel({ handoffId, versionId }: { handoffI
         <p className="mt-2 text-xs font-semibold text-emerald-900">{facility?.name ?? "Receiving facility"}</p>
         <p className="mt-1 flex items-center gap-1 text-[11px] text-emerald-800"><Clock3 size={12}/>{new Date(receipt.acknowledged_at).toLocaleString()}</p>
         <p className="mt-2 text-[11px] leading-5 text-emerald-800">{receipt.assurance_level === "authenticated_member" ? "Authenticated receiving-facility account plus transfer passcode." : "Guest passcode receipt only. Receiver identity and professional status were not verified."}</p>
-      </div> : <p className="mt-3 text-xs leading-5 text-slate-500">No receipt has been recorded for version {versionId.slice(0, 8)}.</p>}
+      </div> : <p className="mt-3 text-xs leading-5 text-slate-500">No receipt has been recorded for version {versionNumber}.</p>}
   </section>;
 }
