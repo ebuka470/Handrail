@@ -3,14 +3,21 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "scripts": { "dev": "vite --host 0.0.0.0", "build": "tsc -b && vite build", "preview": "vite preview --host 0.0.0.0" },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",
     "clsx": "2.1.1",
     "lucide-react": "0.468.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "react-router-dom": "7.10.1"
+    "react-router-dom": "7.10.1",
+    "qrcode": "1.5.4",
+    "@scure/bip39": "2.2.0",
+    "html5-qrcode": "2.3.8"
   },
   "devDependencies": {
     "@types/react": "19.2.7",
@@ -20,6 +27,7 @@
     "postcss": "8.5.6",
     "tailwindcss": "3.4.18",
     "typescript": "5.9.3",
-    "vite": "7.2.2"
+    "vite": "7.2.2",
+    "@types/qrcode": "1.5.5"
   }
 }
