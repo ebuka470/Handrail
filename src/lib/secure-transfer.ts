@@ -174,11 +174,13 @@ export async function encryptHandoffBundle(input: {
   return { manifest, blob: new Blob([encrypted], { type: "application/octet-stream" }), fileName };
 }
 
+export type DecryptedHandoffBundle = Record<string, unknown> & { handoffId: string; version: number; documents: HandoffBundleDocument[] };
+
 export async function decryptHandoffBundle(
   manifest: HandoffBundleManifest,
   file: File,
   passphrase: string,
-) {
+): Promise<DecryptedHandoffBundle> {
   if (manifest.protocol !== "handrail.bundle.v1" || manifest.kdf !== "PBKDF2-SHA-256" || manifest.iterations !== ITERATIONS) {
     throw new Error("Unsupported or invalid Handrail offline bundle.");
   }
