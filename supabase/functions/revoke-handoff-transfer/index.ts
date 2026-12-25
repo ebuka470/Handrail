@@ -37,9 +37,9 @@ Deno.serve(async (req: Request) => {
       .select("id,handoff_id,sender_facility_id,status")
       .eq("id", transferId).single();
     if (error || !transfer) return response(404, { error: "Transfer not found." });
-    const { data: membership } = await admin.from("facility_memberships").select("id")
+    const { data: membership } = await admin.from("facility_memberships").select("id,role")
       .eq("facility_id", transfer.sender_facility_id)
-      .eq("user_id", authData.user.id).eq("active", true).maybeSingle();
+      .eq("user_id", authData.user.id).eq("active", true).in("role", ["owner","admin","clinician"]).maybeSingle();
     if (!membership) return response(403, { error: "Only a sending-facility member can revoke this transfer." });
     if (["revoked", "expired"].includes(transfer.status)) return response(200, { status: transfer.status });
     const { error: updateError } = await admin.from("handoff_transfers").update({
