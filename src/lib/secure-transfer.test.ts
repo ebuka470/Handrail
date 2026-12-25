@@ -37,7 +37,7 @@ describe("offline encrypted bundle protocol", () => {
     const result = await decryptHandoffBundle(bundle.manifest, file, phrase);
     expect(result.handoffId).toBe(input.handoffId);
     expect(result.version).toBe(3);
-    expect(result.referralReason).toBe(input.clinicalRecord.referralReason);
+    expect(result["referralReason"]).toBe(input.clinicalRecord.referralReason);
     expect(result.documents).toHaveLength(1);
     expect(result.documents[0].fileName).toBe("synthetic-referral.txt");
   });
