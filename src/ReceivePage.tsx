@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Html5Qrcode } from "html5-qrcode";
 import { ArrowLeft, Camera, FileKey, ShieldAlert } from "lucide-react";
 import { decryptHandoff, parseEnvelope } from "./lib/secure-transfer";
 
@@ -8,11 +7,20 @@ export default function ReceivePage(){
  const [error,setError]=useState("");const [scanning,setScanning]=useState(false);const [busy,setBusy]=useState(false);
  useEffect(()=>{
   if(!scanning)return;
-  const scanner=new Html5Qrcode("handrail-qr-reader");
-  scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:240,height:240}},decoded=>{
-   setRaw(decoded);setScanning(false);scanner.stop().catch(()=>{});
-  },()=>{}).catch(e=>{setError(e instanceof Error?e.message:"Camera access unavailable.");setScanning(false)});
-  return ()=>{scanner.stop().catch(()=>{})};
+  let cancelled=false;
+  let stopScanner:(()=>Promise<void>)|null=null;
+  (async()=>{
+   try{
+    const {Html5Qrcode}=await import("html5-qrcode");
+    if(cancelled)return;
+    const scanner=new Html5Qrcode("handrail-qr-reader");
+    stopScanner=()=>scanner.stop();
+    await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:240,height:240}},decoded=>{
+     setRaw(decoded);setScanning(false);stopScanner?.().catch(()=>{});
+    },()=>{});
+   }catch(e){if(!cancelled){setError(e instanceof Error?e.message:"Camera access unavailable.");setScanning(false)}}
+  })();
+  return ()=>{cancelled=true;stopScanner?.().catch(()=>{})};
  },[scanning]);
  async function unlock(){
   setBusy(true);setError("");setRecord(null);
