@@ -40,9 +40,9 @@ function section(title: string, value: unknown) {
 }
 
 export function buildHandoffFhirBundle(input: FhirInput) {
-  const patientRef = `Patient/${input.patient.id}`;
-  const senderRef = `Organization/${input.sender.id}`;
-  const recipientRef = `Organization/${input.recipient.id}`;
+  const patientRef = `urn:uuid:${input.patient.id}`;
+  const senderRef = `urn:uuid:${input.sender.id}`;
+  const recipientRef = `urn:uuid:${input.recipient.id}`;
   const patient = {
     resourceType: "Patient",
     id: input.patient.id,
