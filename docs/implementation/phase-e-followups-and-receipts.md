@@ -11,9 +11,11 @@
 - Authenticated recipient receipts are attributed to the receiving account.
 - Guest receipts are stored with `acknowledged_by = null` and `assurance_level = guest_passcode`; they are explicitly not represented as verified human identity.
 - Receipt creation is append-only and version-specific. Duplicate receipt attempts return the existing receipt.
+- Sender can create a corrected version from an active/acknowledged handoff. The prior version is never overwritten; the new version starts as a draft, active online transfers for the old version are revoked, and prior receipts/follow-ups remain attached to the earlier version.
+- The correction reason is stored on the new version and in the audit event. Source documents are not copied because document storage paths are unique; required documents must be uploaded again.
 
 ## Remaining
-- Correction/new-version workflow and notifications for superseded versions.
+- Notifications and unread indicators for superseded versions and follow-ups.
 - Sender workspace display of full receipt metadata and follow-up unread indicators.
 - Offline acknowledgement and online receipt reconciliation under the unified transfer model.
 - Integration tests for duplicate receipts, revoked grants, expired grants and guest-vs-member assurance.
