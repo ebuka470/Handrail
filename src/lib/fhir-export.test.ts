@@ -51,6 +51,13 @@ describe("FHIR R4 handoff export", () => {
     expect(resources).toEqual(["Patient", "Organization", "Organization", "ServiceRequest", "Composition", "DocumentReference"]);
   });
 
+  it("uses Bundle fullUrl URNs for internal references", () => {
+    const bundle = buildHandoffFhirBundle(fixture);
+    const patientUrl = bundle.entry.find(entry => entry.resource.resourceType === "Patient")?.fullUrl;
+    const service = bundle.entry.find(entry => entry.resource.resourceType === "ServiceRequest")?.resource as { subject: { reference: string } };
+    expect(service.subject.reference).toBe(patientUrl);
+  });
+
   it("marks reviewed content final and preserves source attachment data", () => {
     const bundle = buildHandoffFhirBundle(fixture);
     const composition = bundle.entry.find(entry => entry.resource.resourceType === "Composition")?.resource;
