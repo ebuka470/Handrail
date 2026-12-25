@@ -6,6 +6,7 @@ import { getPendingAcknowledgements, notifySyncQueueChanged, queueAcknowledgemen
 import { flushPendingAcknowledgements } from "./lib/sync";
 import type { Facility, Patient, Handoff, HandoffVersion, DocumentRow } from "./types";
 import TransferPanel from "./components/TransferPanel";
+import FacilityAdmin from "./components/FacilityAdmin";
 import ReceivePage from "./ReceivePage";
 
 type User = { id:string; email?:string };
@@ -40,6 +41,7 @@ function App(){
     else if(path==="/sent") setSection("sent");
     else if(path==="/handoffs"||path.startsWith("/handoffs/")) setSection("handoffs");
     else if(path==="/patients") setSection("patients");
+    else if(path==="/facility") setSection("facility");
     else if(path==="/new-handoff") setSection("handoffs");
   },[location.pathname]);
 
@@ -159,6 +161,8 @@ function App(){
   if(!isSupabaseConfigured)return <ConfigScreen/>;
   if(loading)return <LoadingScreen/>;
   if(!user)return <AuthScreen/>;
+  const inviteToken=new URLSearchParams(location.search).get("invite");
+  if(inviteToken)return <InviteAcceptScreen token={inviteToken}/>;
   if(!facility)return <FacilitySetup onCreate={createFacility} busy={busy} email={user.email??""} onSignOut={signOut}/>;
 
   const nav=[
@@ -180,7 +184,7 @@ function App(){
       <div className="mt-8 px-2 text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Workspace tools</div>
       <nav className="mt-3 space-y-1">
         <button className="nav-item" onClick={()=>setNotice({kind:"success",text:"Follow-up tracking is being added in the next phase."})}><Activity size={18}/>Follow-ups</button>
-        <button className="nav-item" onClick={()=>setNotice({kind:"success",text:"Facility management is available to workspace administrators."})}><Building2 size={18}/>Facility</button>
+        <button className="nav-item" onClick={()=>{setSection("facility");navigate("/facility")}}><Building2 size={18}/>Facility & access</button>
       </nav>
       <div className="mt-auto">
         <div className="rounded-2xl bg-brand-50 p-3">
@@ -208,6 +212,7 @@ function App(){
         {!pathId&&section==="overview"?<Overview facility={facility} counts={counts} handoffs={handoffs} onNavigate={s=>{setSection(s);navigate("/"+(s==="overview"?"":s))}} onSelect={h=>navigate("/handoffs/"+h.id)}/>:null}
         {!pathId&&["received","sent","handoffs"].includes(section)?<HandoffList section={section} facility={facility} handoffs={filtered} search={search} setSearch={setSearch} onSelect={h=>navigate("/handoffs/"+h.id)} onNew={()=>navigate("/new-handoff")}/>:null}
         {!pathId&&section==="patients"?<PatientList patients={patients} onCreate={createPatient} busy={busy}/>:null}
+        {!pathId&&section==="facility"?<FacilityAdmin facility={facility} userId={user.id} onNotice={setNotice}/>:null}
         {location.pathname==="/new-handoff"?<NewHandoff patients={patients} currentFacility={facility} onCreate={createHandoff} busy={busy}/>:null}
         {pathId&&!currentHandoff?<div className="panel p-8 text-center"><p className="font-semibold">Handoff not found in this workspace.</p><button className="btn-secondary mt-4" onClick={()=>navigate("/handoffs")}>Back to handoffs</button></div>:null}
       </main>
@@ -218,6 +223,12 @@ function App(){
   </div>;
 }
 
+
+function InviteAcceptScreen({token}:{token:string}){
+ const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [done,setDone]=useState(false);
+ async function accept(){if(!supabase)return;setBusy(true);setError("");const {error}=await supabase.rpc("accept_facility_invite",{invite_token:token});setBusy(false);if(error){setError(error.message);return}setDone(true);window.location.replace(window.location.origin);}
+ return <div className="flex min-h-screen items-center justify-center bg-[#eef3f9] p-4"><div className="panel w-full max-w-md p-7"><Brand/><h1 className="mt-7 text-2xl font-extrabold">Join a facility workspace</h1><p className="mt-2 text-sm leading-6 text-slate-500">This invitation is single-use, expires after seven days, and only works for the email address it was created for. Make sure you are signed in with that email.</p>{error&&<div className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}<button className="btn-primary mt-6 w-full" onClick={accept} disabled={busy||done}>{busy?"Verifying invitation…":done?"Accepted":"Accept invitation"}</button><p className="mt-4 text-xs text-slate-400">Facility membership grants workspace access; it does not independently verify professional licensure.</p></div></div>
+}
 function Brand({compact=false}:{compact?:boolean}){return <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-500 text-white shadow-sm"><HeartPulse size={22}/></div>{!compact&&<div><div className="display text-[20px] font-extrabold leading-none text-ink">Handrail</div><div className="mt-1 text-[10px] font-semibold tracking-[.11em] text-slate-400">CARE, CONNECTED</div></div>}</div>}
 function LoadingScreen(){return <div className="flex min-h-screen items-center justify-center"><div className="text-center"><div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-brand-100 border-t-brand-500"/><p className="mt-4 text-sm text-slate-500">Preparing your workspace…</p></div></div>}
 function ConfigScreen(){return <div className="flex min-h-screen items-center justify-center p-5"><div className="panel w-full max-w-lg p-8"><Brand/><h1 className="mt-8 text-2xl font-extrabold">Connect Handrail</h1><p className="mt-2 text-sm leading-6 text-slate-500">Add the Supabase project URL and publishable key to your deployment environment to activate authentication and data access.</p><div className="mt-5 rounded-xl bg-slate-50 p-4 font-mono text-xs leading-6 text-slate-600">VITE_SUPABASE_URL<br/>VITE_SUPABASE_PUBLISHABLE_KEY</div><p className="mt-4 text-xs text-slate-400">Never add a Supabase secret or service-role key to browser environment variables.</p></div></div>}
