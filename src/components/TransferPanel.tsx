@@ -4,8 +4,8 @@ import { KeyRound, QrCode, Copy, ShieldCheck, Clock3 } from "lucide-react";
 import { createRecoveryPassphrase, encryptHandoff } from "../lib/secure-transfer";
 import type { Handoff, HandoffVersion, Patient } from "../types";
 
-export default function TransferPanel({ handoff, version, patient, senderName, recipientName }:{
- handoff:Handoff; version:HandoffVersion; patient?:Patient; senderName:string; recipientName:string;
+export default function TransferPanel({ handoff, version, patient, senderName, recipientName, canCreate }:{
+ handoff:Handoff; version:HandoffVersion; patient?:Patient; senderName:string; recipientName:string; canCreate:boolean;
 }) {
  const [busy,setBusy]=useState(false); const [qr,setQr]=useState(""); const [phrase,setPhrase]=useState(""); const [expires,setExpires]=useState("24"); const [error,setError]=useState("");
  const canGenerate=handoff.status!=="draft" && handoff.status!=="cancelled";
@@ -38,7 +38,7 @@ export default function TransferPanel({ handoff, version, patient, senderName, r
   {!canGenerate?<div className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">Dispatch this handoff after clinician review before creating a transfer package.</div>:null}
   <label className="label mt-4">Package expiry</label>
   <select className="field" value={expires} onChange={e=>setExpires(e.target.value)}><option value="6">6 hours</option><option value="24">24 hours</option><option value="48">48 hours</option></select>
-  <button className="btn-primary mt-3 w-full" disabled={!canGenerate||busy} onClick={generate}>{busy?"Encrypting clinical package…":"Generate encrypted QR"}</button>
+  <button className="btn-primary mt-3 w-full" disabled={!canGenerate||!canCreate||busy} onClick={generate}>{busy?"Encrypting clinical package…":!canCreate?"Only the sending facility can create this package":"Generate encrypted QR"}</button>
   {error&&<p className="mt-3 text-xs text-red-700">{error}</p>}
   {qr&&<div className="mt-4 space-y-3">
    <div className="rounded-xl border border-slate-200 bg-white p-3 text-center"><img src={qr} alt="Encrypted Handrail transfer QR" className="mx-auto w-full max-w-[260px]"/><p className="mt-2 text-[11px] text-slate-500">Package {handoff.id.slice(0,8)} · v{version.version_number}</p></div>
