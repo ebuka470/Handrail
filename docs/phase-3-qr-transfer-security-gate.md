@@ -1,61 +1,72 @@
 # Handrail Phase 3 — QR transfer security gate
 
-Status: **not enabled**. This document records the implementation requirements before any patient information is placed in a QR code.
+Status: **Tier 2 prototype implemented; Tier 1 and Tier 3 remain gated.**
 
-## Why this phase is gated
+## Implemented Tier 2 prototype
 
-The QR is intended to support transfer without a live network connection. A server-side lookup token alone does not meet that requirement. Conversely, putting plaintext clinical data in a QR code exposes it to anyone who can photograph or scan it.
+The current application can create a compact encrypted QR package from a dispatched handoff version.
 
-The transport must provide all of the following, together:
+- Each package gets a new random 128-bit BIP-39 recovery phrase.
+- The phrase is delivered separately from the QR.
+- PBKDF2-HMAC-SHA-256 (600,000 iterations, random 128-bit salt) derives an AES-256-GCM key.
+- AES-GCM uses a random 96-bit IV and 128-bit authentication tag.
+- Transfer ID, handoff ID, version, expiry and destination facility are authenticated as additional data.
+- The receiver decrypts locally through the public /receive route.
+- The QR package is limited to compact structured clinical content; supporting PDFs and high-resolution images are not embedded.
+- Local access events are marked as local-only and are not represented as server-confirmed audit events.
 
-1. Confidentiality of the compact clinical payload.
-2. Integrity protection against modification.
-3. Sender authenticity that the receiving facility can verify offline.
-4. Recipient-only decryption.
-5. Binding to the exact handoff and immutable version.
-6. Expiry and replay controls, with clear limits while disconnected.
-7. Key rotation, revocation and recovery.
-8. A separate patient/caregiver access factor; possession of a QR is never authorization.
+## Explicit Tier 2 limitations
 
-## Required design review
+This prototype proves possession of the QR package and the separate recovery phrase. It does **not** independently establish sender authenticity, receiver professional identity, current employment, facility authorization or patient consent.
 
-The implementation must use established Web Crypto primitives and a reviewed envelope construction. No bespoke cipher, home-grown signing format, or password-only encryption is acceptable.
+Because the package is self-contained and can be decrypted offline:
+- A package already copied to another device cannot be remotely revoked after its recovery phrase is known.
+- Expiry relies on the receiving device's local clock while offline.
+- Replay across disconnected devices cannot be globally prevented.
+- A locally stored access event can be altered by someone controlling the device.
+- A facility name inside the encrypted package is a claim, not a cryptographically verified facility identity.
 
-Before implementation, choose and document:
+Do not use this prototype with real patient information.
 
-- How each facility receives and verifies its signing identity.
-- Where recipient decryption private keys live and how authorized devices receive them.
-- How a receiving device obtains a trusted public-key directory before going offline.
-- How compromised or rotated keys are revoked and how long an offline device may trust cached key material.
-- How a separate access factor is delivered and protected against offline guessing.
-- How one-time use is reconciled when two devices are offline at the same time.
-- Which minimal fields are allowed in the QR and how the receiver obtains large documents after reconnecting.
+## Tier 1 — Registered facility (not implemented)
 
-## Threats the design must address
+Required before enabling:
+1. Facility identity verification and administrator control.
+2. Facility signing key and decryption key lifecycle.
+3. Device-specific private keys protected by platform keystore/WebCrypto non-extractable key storage where supported.
+4. Signed, versioned trust directory with expiry and revocation metadata.
+5. Recipient public-key envelope encryption for transfer keys.
+6. Offline stale-key policy, rotation, recovery and compromised-device procedures.
+7. Sender signature verification and binding to exact handoff/version.
 
-- A QR photo is copied, forwarded or scanned by an unintended person.
-- A package is altered, substituted, replayed or attached to the wrong version.
-- A facility signing or decryption key is lost, copied or revoked.
-- A device is lost while holding cached keys or pending actions.
-- A receiving device has stale trust information while offline.
-- A transfer is acknowledged locally but never successfully synchronized.
+A WebAuthn passkey is an authentication credential, not automatically an encryption key. Keep those key roles separate.
 
-## Acceptance tests
+## Tier 3 — Emergency break-glass (not implemented)
 
-- A modified ciphertext or signature is rejected.
-- A package for another recipient cannot be decrypted or accepted.
-- An expired package is rejected according to the documented offline policy.
-- Replaying a package cannot create a second acknowledgement.
-- A previous handoff version cannot be mistaken for the current version.
-- A revoked or stale key is rejected when the device has current revocation information; offline stale-key behavior is explicitly disclosed.
-- No patient-identifying data appears in QR text, logs, analytics, URLs or browser history.
-- Offline receipt is displayed as **pending synchronization** until the server confirms it.
+Break-glass authorization and cryptographic recovery are separate problems. A clinician attestation cannot decrypt a package when no recovery key is available.
 
-## Explicit non-goals
+Required design:
+- narrowly scoped emergency authorization and reason capture;
+- appropriate clinician identity evidence;
+- independently provisioned emergency recovery route, if full offline clinical access is required;
+- tamper-evident local event queue and server synchronization;
+- post-event review and notification;
+- clear behavior when no recovery material exists.
 
-- Do not store PDFs or high-resolution scans inside the QR.
-- Do not treat QR possession as patient consent or identity verification.
-- Do not claim global replay prevention while devices are disconnected.
-- Do not use a short numeric PIN as the only protection for an offline encrypted package.
+If no recovery key is available, the app must not claim that the full clinical record has been unlocked. The limited emergency header and ordinary clinical assessment remain available.
 
-Until the key lifecycle and offline trust policy are reviewed, the app must not generate or accept clinical QR packages. Phase 4's offline queue is independent of this gate and only queues a minimal receipt acknowledgement.
+## Acceptance tests still required
+
+- Wrong phrase and modified ciphertext are rejected.
+- Package metadata tampering invalidates authentication.
+- Expired package behavior is disclosed and tested under altered device clocks.
+- QR contains no plaintext patient identifiers or clinical data.
+- Large documents are not embedded in QR.
+- Local-only audit events are never displayed as server-confirmed.
+- A copied package's revocation limitation is clearly communicated.
+- Tier 1 keys cannot be substituted or silently downgraded.
+- Tier 3 never bypasses cryptographic key recovery.
+
+## Protocol boundary
+
+QR is a transport/locator format. Encryption protects confidentiality and integrity. Authentication establishes identity. Authorization determines permitted access. Audit records accountability. These are separate controls and must not be conflated.
