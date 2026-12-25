@@ -22,7 +22,7 @@ export default function TransferPanel({ handoff, version, patient, senderName, r
  const [expires,setExpires]=useState("24"); const [error,setError]=useState("");
  const [bundleUrl,setBundleUrl]=useState(""); const [bundleName,setBundleName]=useState("");
  const [bundleSize,setBundleSize]=useState(0); const [documentCount,setDocumentCount]=useState(0);
- const canGenerate=handoff.status!=="draft" && handoff.status!=="cancelled";
+ const canGenerate=version.version_number===handoff.current_version && handoff.status!=="draft" && handoff.status!=="cancelled";
 
  useEffect(()=>()=>{if(bundleUrl)URL.revokeObjectURL(bundleUrl)},[bundleUrl]);
 
@@ -75,7 +75,7 @@ export default function TransferPanel({ handoff, version, patient, senderName, r
  return <section className="panel p-5">
   <div className="flex items-center gap-2"><QrCode size={18} className="text-brand-600"/><h2 className="font-extrabold">Offline encrypted bundle</h2></div>
   <p className="mt-2 text-xs leading-5 text-slate-500">Create an encrypted file containing the approved clinical packet and its supporting documents. The QR carries only a small manifest; the encrypted file and recovery phrase travel separately.</p>
-  {!canGenerate?<div className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">Dispatch this handoff after clinician review before creating an offline package.</div>:null}
+  {!canGenerate?<div className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">{version.version_number!==handoff.current_version?"Only the current handoff version can be exported for transfer.": "Dispatch this handoff after clinician review before creating an offline package."}</div>:null}
   <label className="label mt-4">Package expiry</label>
   <select className="field" value={expires} onChange={e=>setExpires(e.target.value)}><option value="6">6 hours</option><option value="24">24 hours</option><option value="48">48 hours</option></select>
   <button className="btn-primary mt-3 w-full" disabled={!canGenerate||!canCreate||busy} onClick={generate}>{busy?"Encrypting packet and documents…":!canCreate?"Only the sending facility can create this package":"Generate encrypted offline bundle"}</button>
