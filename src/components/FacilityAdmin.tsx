@@ -27,7 +27,7 @@ export default function FacilityAdmin({facility,userId,onNotice}:Props){
   const base=(data??[]) as Member[];
   const ids=base.map(x=>x.user_id);
   const {data:profiles}=ids.length?await supabase.from("profiles").select("id,display_name,email").in("id",ids):{data:[] as any[]};
-  const profileMap=new Map((profiles??[]).map((p:any)=>[p.id,{display_name:p.display_name,email:p.email}]));
+  const profileMap=new Map<string,{display_name:string|null;email:string|null}>((profiles??[]).map((p:any)=>[p.id,{display_name:p.display_name,email:p.email}] as [string,{display_name:string|null;email:string|null}]));
   const rows=base.map(x=>({...x,profiles:profileMap.get(x.user_id)??null}));
   setMembers(rows);
   setMyRole(rows.find(x=>x.user_id===userId)?.role??"viewer");
