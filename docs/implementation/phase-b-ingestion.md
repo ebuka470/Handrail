@@ -42,3 +42,12 @@ The connected Supabase tool currently exposes function deployment but not secret
 ## Safety boundary
 
 Use synthetic records only. OCR and AI extraction can omit, misread or misattribute clinical information. Every field must be checked against the source by an authorized clinician. This phase does not establish clinical validity or readiness for real patient records.
+
+
+## Provider configuration
+
+- Default model: `gemini-3.5-flash-lite`; `GEMINI_MODEL` can override it.
+- The API key is sent in the `x-goog-api-key` header and is never placed in the request URL or browser bundle.
+- AI extraction is limited to 10 MB per source file; larger files remain available for manual review and online/offline transfer.
+- `GEMINI_API_KEY` must be configured as a Supabase Edge Function secret before live extraction can run. No key is committed to GitHub.
+- Provider calls are not automatically retried. AI output remains untrusted until a clinician reviews and approves the current version.
