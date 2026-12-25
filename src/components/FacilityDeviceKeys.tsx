@@ -37,7 +37,7 @@ export default function FacilityDeviceKeys({facility,userId,isAdmin,isOwner}:{fa
  }
  return <section className="panel p-5 sm:p-6">
   <div className="flex items-center gap-2"><KeyRound size={18} className="text-brand-600"/><h2 className="font-extrabold">Trusted receiving devices</h2></div>
-  <p className="mt-2 text-sm leading-6 text-slate-600">A device key lets this browser receive transfers encrypted to its public key. The private key is generated as non-exportable and stored locally in this browser; it is never uploaded to Handrail.</p>
+  <p className="mt-2 text-sm leading-6 text-slate-600">This enrolls this browser for the upcoming registered-facility encrypted-transfer flow. Its non-exportable private key is stored locally and is never uploaded to Handrail; public-key approval is required before the device can be trusted.</p>
   {!verified?<div className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800">Device enrollment is disabled until Handrail independently verifies this facility. A workspace alone is not sufficient proof.</div>:<button className="btn-primary mt-4" disabled={busy} onClick={enroll}><Smartphone size={15} className="mr-2 inline"/>{busy?"Creating device key…":"Enroll this device"}</button>}
   {error&&<p className="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-700">{error}</p>}
   {message&&<p className="mt-3 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">{message}</p>}
