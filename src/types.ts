@@ -10,5 +10,6 @@ export type HandoffVersion = {
   id:string; handoff_id:string; version_number:number; referral_reason:string; clinical_summary:string|null;
   history_of_presenting_illness:string|null; relevant_history:string|null; medications:string|null;
   allergies:string|null; observations:Record<string,unknown>; requested_action:string|null; urgency:string; created_at:string;
+  reviewed_by:string|null; reviewed_at:string|null;
 };
 export type DocumentRow = { id:string; file_name:string; mime_type:string; file_size:number; storage_path:string; created_at:string; status:string };
