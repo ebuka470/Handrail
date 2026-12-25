@@ -1,4 +1,4 @@
-export type Facility = { id:string; name:string; facility_type:string; city:string|null; state:string|null };
+export type Facility = { id:string; name:string; facility_type:string; city:string|null; state:string|null; verification_status?:"unverified"|"pending_review"|"verified"|"rejected" };
 export type Patient = { id:string; given_name:string; family_name:string; date_of_birth:string|null; sex:string|null; local_reference:string|null; facility_id:string };
 export type Handoff = {
   id:string; status:"draft"|"dispatched"|"in_transit"|"received"|"acknowledged"|"closed"|"cancelled";
