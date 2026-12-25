@@ -146,6 +146,86 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === "acknowledge") {
+      if (transfer.status !== "authorized" || !transfer.grant_hash || !transfer.grant_expires_at) {
+        return response(403, { error: "Verify this transfer before acknowledging receipt." });
+      }
+      if (Date.now() > Date.parse(transfer.grant_expires_at)) {
+        return response(410, { error: "The access grant has expired. Ask the sender to create a new transfer." });
+      }
+      const grant = typeof body.grant_token === "string" ? body.grant_token : "";
+      if (!grant || !equalConstantTime(await sha256(grant), transfer.grant_hash)) {
+        return response(403, { error: "The access grant is invalid." });
+      }
+
+      let assuranceLevel: "authenticated_member" | "guest_passcode";
+      if (transfer.authorized_user_id) {
+        if (transfer.authorized_user_id !== userId) return response(403, { error: "This receipt belongs to a different signed-in receiver." });
+        const { data: membership } = await admin.from("facility_memberships").select("id")
+          .eq("facility_id", transfer.recipient_facility_id)
+          .eq("user_id", transfer.authorized_user_id).eq("active", true).maybeSingle();
+        if (!membership) return response(403, { error: "Receiving-facility membership is no longer active." });
+        assuranceLevel = "authenticated_member";
+      } else {
+        if (!transfer.guest_access_enabled) return response(403, { error: "This transfer does not allow guest acknowledgement." });
+        assuranceLevel = "guest_passcode";
+      }
+
+      const { data: handoff } = await admin.from("handoffs")
+        .select("id,status,current_version,received_at,acknowledged_at")
+        .eq("id", transfer.handoff_id).single();
+      const { data: version } = await admin.from("handoff_versions")
+        .select("id,version_number").eq("id", transfer.handoff_version_id).single();
+      if (!handoff || !version || handoff.status === "cancelled" || handoff.current_version !== version.version_number) {
+        return response(409, { error: "This handoff version is no longer available for acknowledgement." });
+      }
+
+      const { data: inserted, error: insertError } = await admin.from("acknowledgements").insert({
+        handoff_id: transfer.handoff_id,
+        handoff_version_id: transfer.handoff_version_id,
+        facility_id: transfer.recipient_facility_id,
+        acknowledged_by: transfer.authorized_user_id,
+        transfer_id: transfer.id,
+        assurance_level: assuranceLevel,
+        note: null,
+      }).select("id,acknowledged_at").maybeSingle();
+
+      let receipt = inserted;
+      if (insertError) {
+        if (insertError.code !== "23505") return response(500, { error: "The receipt could not be recorded." });
+        const { data: existingReceipt } = await admin.from("acknowledgements")
+          .select("id,acknowledged_at,assurance_level")
+          .eq("handoff_version_id", transfer.handoff_version_id)
+          .eq("facility_id", transfer.recipient_facility_id).maybeSingle();
+        if (!existingReceipt) return response(500, { error: "The receipt could not be confirmed." });
+        return response(200, {
+          status: "already_acknowledged",
+          acknowledged_at: existingReceipt.acknowledged_at,
+          assurance: existingReceipt.assurance_level === "guest_passcode" ? "Passcode-only receipt; receiver identity not verified" : "Authenticated receiving-facility member",
+        });
+      }
+
+      const acknowledgedAt = receipt?.acknowledged_at ?? new Date().toISOString();
+      await admin.from("handoffs").update({
+        status: "acknowledged",
+        received_at: handoff.received_at ?? acknowledgedAt,
+        acknowledged_at: handoff.acknowledged_at ?? acknowledgedAt,
+        updated_at: acknowledgedAt,
+      }).eq("id", handoff.id);
+      await admin.from("audit_events").insert({
+        facility_id: transfer.recipient_facility_id,
+        handoff_id: transfer.handoff_id,
+        actor_id: transfer.authorized_user_id,
+        event_type: "handoff.transfer_acknowledged",
+        event_data: { transfer_id: transfer.id, version: version.version_number, assurance: assuranceLevel },
+      });
+      return response(200, {
+        status: "acknowledged",
+        acknowledged_at: acknowledgedAt,
+        assurance: assuranceLevel === "guest_passcode" ? "Passcode-only receipt; receiver identity not verified" : "Authenticated receiving-facility member",
+      });
+    }
+
     if (action === "full") {
       if (transfer.status !== "authorized" || !transfer.grant_hash || !transfer.grant_expires_at) {
         return response(403, { error: "Complete passcode verification before requesting the full handoff." });
