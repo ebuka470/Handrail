@@ -56,6 +56,16 @@ The core workflow is designed for facilities that may have paper records, interm
 - Supabase API/Auth/Storage/Function responses are never cached
 - Clinical records and documents are not cached by the service worker
 
+### Facility administration (new)
+- Facility owner/admin workspace with team roster
+- Email-bound, single-use invitation links with 256-bit random tokens; only token hashes are stored
+- Invitation claims require a confirmed account email matching the invited address
+- Seven-day invitation expiry and audit events
+- Role assignment/removal guarded by database functions; only owners can grant or remove administrators
+- Facility identity status: unverified, pending review, verified or rejected
+- Facility verification is separate from workspace ownership and professional licensure
+- Invitation tokens are placed in URL fragments, not sent in HTTP request URLs
+
 ## Not yet implemented
 
 - Tier 1 registered-facility asymmetric key provisioning, signing, rotation and revocation
