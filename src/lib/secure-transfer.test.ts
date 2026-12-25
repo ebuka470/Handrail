@@ -57,7 +57,7 @@ describe("offline encrypted bundle protocol", () => {
     new Uint8Array(tamperedBuffer).set(bytes);
     const tamperedFile = new File([tamperedBuffer], bundle.fileName);
     await expect(decryptHandoffBundle(bundle.manifest, tamperedFile, phrase))
-      .rejects.toThrow("does not match this QR manifest");
+      .rejects.toThrow("does not match the QR manifest");
   });
 
   it("authenticates manifest metadata as AES-GCM additional data", async () => {
