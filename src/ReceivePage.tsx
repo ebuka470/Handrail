@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Camera, FileKey, ShieldAlert } from "lucide-react";
 import { decryptHandoff, parseEnvelope } from "./lib/secure-transfer";
+import OnlineReceivePage from "./OnlineReceivePage";
 
 export default function ReceivePage(){
+ const [onlineLocator,setOnlineLocator]=useState(()=>new URLSearchParams(window.location.search).get("locator")??"");
  const [raw,setRaw]=useState("");const [phrase,setPhrase]=useState("");const [record,setRecord]=useState<Record<string,unknown>|null>(null);
  const [error,setError]=useState("");const [scanning,setScanning]=useState(false);const [busy,setBusy]=useState(false);
  useEffect(()=>{
@@ -16,6 +18,15 @@ export default function ReceivePage(){
     const scanner=new Html5Qrcode("handrail-qr-reader");
     stopScanner=()=>scanner.stop();
     await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:240,height:240}},decoded=>{
+     try {
+      const scannedUrl = new URL(decoded);
+      const scannedLocator = scannedUrl.searchParams.get("locator");
+      if (scannedUrl.origin === window.location.origin && scannedUrl.pathname === "/receive" && scannedLocator) {
+       setOnlineLocator(scannedLocator);
+       window.history.replaceState({}, "", "/receive?locator=" + encodeURIComponent(scannedLocator));
+       setScanning(false);stopScanner?.().catch(()=>{});return;
+      }
+     } catch {}
      setRaw(decoded);setScanning(false);stopScanner?.().catch(()=>{});
     },()=>{});
    }catch(e){if(!cancelled){setError(e instanceof Error?e.message:"Camera access unavailable.");setScanning(false)}}
@@ -29,6 +40,7 @@ export default function ReceivePage(){
   }catch(e){setError(e instanceof Error?e.message:"Could not unlock this handoff.");}
   finally{setBusy(false)}
  }
+ if(onlineLocator) return <OnlineReceivePage locator={onlineLocator}/>;
  return <div className="min-h-screen bg-[#f4f6fa] px-4 py-6 sm:px-6">
   <div className="mx-auto max-w-2xl">
    <a href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-600"><ArrowLeft size={16}/>Handrail</a>
