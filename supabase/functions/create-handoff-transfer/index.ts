@@ -61,8 +61,8 @@ Deno.serve(async (req: Request) => {
     if (handoff.status !== "dispatched") return response(409, { error: "Only a dispatched handoff can create an online transfer." });
 
     const { data: membership } = await admin.from("facility_memberships")
-      .select("id").eq("facility_id", handoff.sender_facility_id)
-      .eq("user_id", authData.user.id).eq("active", true).maybeSingle();
+      .select("id,role").eq("facility_id", handoff.sender_facility_id)
+      .eq("user_id", authData.user.id).eq("active", true).in("role", ["owner","admin","clinician"]).maybeSingle();
     if (!membership) return response(403, { error: "Only an active sending-facility member can create this transfer." });
 
     const { data: version, error: versionError } = await admin.from("handoff_versions")
