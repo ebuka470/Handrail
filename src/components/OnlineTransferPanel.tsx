@@ -7,8 +7,9 @@ import type { Handoff } from "../types";
 type Notice = { kind: "error" | "success"; text: string };
 type CreatedTransfer = { transfer_id: string; locator: string; passcode: string; expires_at: string; guest_access_enabled: boolean };
 
-export default function OnlineTransferPanel({ handoff, canCreate, onNotice }: {
+export default function OnlineTransferPanel({ handoff, versionNumber, canCreate, onNotice }: {
   handoff: Handoff;
+  versionNumber: number;
   canCreate: boolean;
   onNotice: (notice: Notice) => void;
 }) {
@@ -17,6 +18,8 @@ export default function OnlineTransferPanel({ handoff, canCreate, onNotice }: {
   const [guestAccess, setGuestAccess] = useState(false);
   const [created, setCreated] = useState<CreatedTransfer | null>(null);
   const [qr, setQr] = useState("");
+
+  const canGenerate = canCreate && versionNumber === handoff.current_version && handoff.status === "dispatched";
 
   async function generate() {
     if (!supabase) return;
@@ -86,7 +89,7 @@ export default function OnlineTransferPanel({ handoff, canCreate, onNotice }: {
   return <section className="panel p-5">
     <div className="flex items-center gap-2"><Link2 size={18} className="text-brand-600"/><h2 className="font-extrabold">Online secure transfer</h2></div>
     <p className="mt-2 text-xs leading-5 text-slate-500">Create a server-controlled QR locator and a separate one-time passcode. The QR contains no patient details and cannot unlock the full record by itself.</p>
-    {!canCreate && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">Dispatch this handoff before creating an online transfer. Only the sending facility can create one.</p>}
+    {!canGenerate && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">{versionNumber !== handoff.current_version ? "Only the current version can be transferred." : handoff.status !== "dispatched" ? "Dispatch this handoff after clinician review before creating an online transfer." : "Only the sending facility can create an online transfer."}</p>}
     <div className="mt-4">
       <label className="label">Link expiry</label>
       <select className="field" value={expires} onChange={e => setExpires(e.target.value)}>
@@ -100,7 +103,7 @@ export default function OnlineTransferPanel({ handoff, canCreate, onNotice }: {
         <span className="mt-1 block text-[11px] leading-5 text-slate-500">When off, the receiver must sign in and be an active member of the receiving facility. When on, anyone with the QR and separate passcode can access the packet; their professional identity is not verified.</span>
       </span>
     </label>
-    <button className="btn-primary mt-3 w-full inline-flex items-center justify-center gap-2" disabled={!canCreate || busy} onClick={generate}>
+    <button className="btn-primary mt-3 w-full inline-flex items-center justify-center gap-2" disabled={!canGenerate || busy} onClick={generate}>
       {busy ? <Loader2 size={15} className="animate-spin"/> : <QrCode size={15}/>}
       {busy ? "Creating secure transfer…" : "Create online transfer"}
     </button>
