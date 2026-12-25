@@ -8,7 +8,7 @@ begin
  where id=auth.uid() and email_confirmed_at is not null;
  if caller_email is null or caller_email='' then raise exception 'Confirm your account email before accepting this invitation'; end if;
  select * into inv from private.facility_invites
- where token_hash=digest(coalesce(invite_token,''),'sha256') for update;
+ where token_hash=extensions.digest(coalesce(invite_token,''),'sha256') for update;
  if not found then raise exception 'Invitation is invalid'; end if;
  if inv.accepted_at is not null then raise exception 'Invitation has already been used'; end if;
  if inv.expires_at<=now() then raise exception 'Invitation has expired'; end if;
