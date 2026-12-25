@@ -1,10 +1,16 @@
 # Handrail
 
-**Offline-capable clinical handoff and referral coordination for independent healthcare facilities.**
+**AI-assisted clinical documentation and patient handoff for healthcare facilities with uneven digital infrastructure.**
 
-Handrail helps facilities create structured referral handoffs, securely share supporting documents, preserve immutable versions, and record receipt acknowledgements. Clinicians remain responsible for reviewing and approving clinical information.
+Handrail helps facilities turn fragmented clinical information into structured handoffs, review and approve it, and transfer a versioned record to another facility. Clinicians remain responsible for reviewing and approving clinical information.
 
-> **Safety status:** This is a Phase 1–2 development build. It is not validated for real patient care. Use synthetic data only. Do not enter real patient information.
+> **Safety status:** Development and hackathon demonstration build only. It is not validated for real patient care. Use synthetic data only. Do not enter real patient information.
+
+## Product workflow
+
+Capture → Extract and organize → Review → Approve → Share → Receive and acknowledge.
+
+The core workflow is designed for facilities that may have paper records, intermittent connectivity, or no existing EHR. EHR interoperability is an extension, not a prerequisite.
 
 ## Stack
 
@@ -13,66 +19,68 @@ Handrail helps facilities create structured referral handoffs, securely share su
 - Supabase PostgreSQL, Auth, RLS and private Storage
 - GitHub source control
 - Vercel deployment
+- Web Crypto API for local transfer encryption
 
-## Phase 1–2 included
+## Implemented
 
+### Phase 1–2: Core workspace and handoffs
 - Email/password authentication
 - Facility workspace creation and owner membership
 - Facility directory for selecting referral destinations
 - Patient records scoped to their creating facility
-- Handoff creation with structured clinical fields and urgency
-- Immutable handoff version 1
+- Structured referral handoff with urgency and clinical fields
+- Immutable handoff versions
 - Draft and dispatch lifecycle
 - Private PDF/image document uploads
 - Receiving facility view and version-specific receipt acknowledgement
 - Audit events for key workflow actions
 - RLS policies and database-side authorization checks
 
-## Phase 3–4 progress
+### Phase 3: Encrypted QR transfer — Tier 2 prototype
+- Encrypted QR package for a dispatched handoff version
+- Fresh 128-bit BIP-39 recovery phrase for each transfer
+- AES-256-GCM authenticated encryption
+- PBKDF2-SHA-256 key derivation with 600,000 iterations and per-package random salt
+- Separate recovery phrase delivery; QR alone is insufficient to decrypt
+- Public /receive route with camera scanning and manual package entry
+- Local decryption using Web Crypto; no account or live internet required once the receiver app shell is available
+- Expiry bound into authenticated additional data
+- Local access-event record clearly marked as not server-confirmed
 
-- Phase 3 QR clinical transfer is intentionally not enabled yet. The encrypted package, sender authenticity, recipient key provisioning, key rotation/revocation, expiry and replay protection must be reviewed as one protocol before a QR can carry patient information.
-- Phase 4 adds a PWA app-shell cache and an IndexedDB queue for receipt acknowledgements. The queue can be used only for a handoff already loaded in the active session; it does not support cold-start offline access. Queue entries contain only a handoff ID, version number, event ID and timestamp; optional notes and clinical records are not stored offline.
-- Acknowledgements queued offline are visibly pending and are not shown as server-confirmed until the server accepts the idempotent sync event.
-- Supabase API/Auth/Storage/Function responses are never cached by the service worker.
-- QR protocol security gate: [Phase 3 transfer requirements](docs/phase-3-qr-transfer-security-gate.md)
+**Tier 2 limitation:** This is an offline transfer-credential flow for unregistered destinations. It does not independently prove the sender's facility identity, the receiver's professional identity, or the receiver's employment. Offline copies cannot be remotely revoked after the recipient has received the package and recovery phrase. The local access event is not a trusted server audit event.
 
-## Not yet included
+### Phase 4: Offline shell and acknowledgement queue
+- PWA app-shell cache
+- IndexedDB queue for receipt acknowledgements
+- Queued actions remain visibly pending until server confirmation
+- Supabase API/Auth/Storage/Function responses are never cached
+- Clinical records and documents are not cached by the service worker
 
-AI extraction and review, clarification requests, follow-ups, patient portal, staff invitations, and production hardening are later phases. QR clinical transfer remains blocked on the facility key-management and cryptographic protocol review.
+## Not yet implemented
+
+- Tier 1 registered-facility asymmetric key provisioning, signing, rotation and revocation
+- Tier 3 emergency break-glass key recovery
+- Server-confirmed receiver access events for offline packages
+- Facility administrator staff invitations and device management UI
+- AI document extraction, clinical summaries, quality checks and discrepancy detection
+- Clarification requests, follow-ups, patient portal and EHR integrations
+- Production hardening, privacy review, threat modelling, penetration testing and clinical validation
 
 ## Local development
 
-1. Install Node.js 22 or later.
-2. Copy `.env.example` to `.env`.
-3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
-4. Install and run:
+1. Use Node.js 22 or later.
+2. Copy .env.example to .env.
+3. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.
+4. Run npm install and npm run dev.
 
-```bash
-npm install
-npm run dev
-```
+Build with npm run build.
 
-Build:
+## Database and secrets
 
-```bash
-npm run build
-```
+The browser uses only the Supabase publishable key. Never put a Supabase secret/service-role key in Vite environment variables or source control.
 
-## Database
+RLS is enabled on application tables. Facility membership checks are performed server-side in Postgres. Clinical version rows are immutable from the browser client. Handoff state transitions use database RPCs. Documents are stored in a private bucket.
 
-The Phase 1–2 schema is provisioned in the Handrail Supabase project. SQL migration source is in `supabase/migrations`.
+## Clinical safety and security
 
-The browser only uses a Supabase publishable key. Never put a secret/service-role key in Vite environment variables or source control.
-
-## Deployment
-
-Connect this repository to Vercel. Set the two Vite environment variables in the Vercel project for Production, Preview and Development, then deploy the `main` branch.
-
-## Security notes
-
-- RLS is enabled on all application tables in the exposed `public` schema.
-- Facility membership checks are performed server-side in Postgres.
-- Clinical version rows are immutable from the browser client.
-- Handoff state transitions use database RPCs.
-- Documents are held in a private Storage bucket.
-- This MVP is not a certified EHR or a substitute for local clinical governance, privacy review, threat modelling, penetration testing, or regulatory assessment.
+Handrail is not a certified EHR and must not be used with real patient data until appropriate clinical governance, privacy/regulatory assessment, independent security review and operational validation have been completed. AI output, when added, will be a draft for clinician review, never an autonomous diagnosis or treatment decision.
