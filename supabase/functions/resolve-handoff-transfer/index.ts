@@ -157,13 +157,26 @@ Deno.serve(async (req: Request) => {
         return response(403, { error: "This access grant belongs to a different signed-in receiver." });
       }
 
-      const [{ data: handoff }, { data: version }, { data: patient }, { data: documents }] = await Promise.all([
-        admin.from("handoffs").select("id,status,current_version,patient_id,sender_facility_id,recipient_facility_id").eq("id", transfer.handoff_id).single(),
+      const { data: handoff, error: handoffError } = await admin.from("handoffs")
+        .select("id,status,current_version,patient_id,sender_facility_id,recipient_facility_id")
+        .eq("id", transfer.handoff_id).single();
+      if (handoffError || !handoff || handoff.status === "cancelled") {
+        return response(409, { error: "The handoff is no longer available for this transfer." });
+      }
+      if (transfer.authorized_user_id) {
+        const { data: activeMembership } = await admin.from("facility_memberships").select("id")
+          .eq("facility_id", transfer.recipient_facility_id)
+          .eq("user_id", transfer.authorized_user_id).eq("active", true).maybeSingle();
+        if (!activeMembership || transfer.authorized_user_id !== userId) {
+          return response(403, { error: "Receiving-facility access is no longer authorized." });
+        }
+      }
+      const [{ data: version, error: versionError }, { data: patient, error: patientError }, { data: documents }] = await Promise.all([
         admin.from("handoff_versions").select("*").eq("id", transfer.handoff_version_id).single(),
-        admin.from("patients").select("id,given_name,family_name,date_of_birth,sex,local_reference").eq("id", (await admin.from("handoffs").select("patient_id").eq("id", transfer.handoff_id).single()).data?.patient_id ?? "").single(),
+        admin.from("patients").select("id,given_name,family_name,date_of_birth,sex,local_reference").eq("id", handoff.patient_id).single(),
         admin.from("documents").select("id,file_name,mime_type,file_size,storage_path").eq("handoff_version_id", transfer.handoff_version_id).eq("status", "available"),
       ]);
-      if (!handoff || !version || !patient || handoff.current_version !== version.version_number) {
+      if (versionError || patientError || !version || !patient || handoff.current_version !== version.version_number) {
         return response(409, { error: "The handoff version is no longer available for this transfer." });
       }
       const files = [];
