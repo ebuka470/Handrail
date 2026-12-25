@@ -10,13 +10,13 @@
 - A separate 12-character base32 passcode is generated once. Only a salted SHA-256 hash is stored; the plaintext is shown once to the sender.
 - Sender can select a 6-, 24- or 48-hour link expiry.
 - Sender can choose between:
-  - **Facility mode (default):** receiver must sign in and be an active member of the intended receiving facility, in addition to entering the passcode.
+  - **Facility mode (default):** receiver must sign in and hold an active owner/admin/clinician/coordinator membership at the intended receiving facility, in addition to entering the passcode.
   - **Guest mode (explicit opt-in):** passcode possession is enough; professional identity is not independently verified.
 - Tier 1 preview exposes only facility names, generic referral type, urgency, supporting-document count and expiry. It does not expose patient identifiers, clinical narrative or source documents.
-- Passcode is single-use. Five failed attempts trigger a 15-minute lockout.
+- Passcode is single-use and cleared after successful authorization. Five failed attempts trigger a 15-minute lockout. Sender transfer creation/revocation is limited to owner/admin/clinician roles.
 - Successful verification creates a random, 10-minute access grant. The grant is scoped to one transfer/version.
 - Tier 2 returns the patient record, approved version fields and short-lived (2-minute) signed document URLs.
-- Registered-facility membership is checked during unlock and again on every full-record read.
+- Registered-facility membership and grant/revocation state are checked during unlock, full-record reads and acknowledgement.
 - Sender can revoke a transfer; revocation invalidates passcode and grant.
 - Transfer creation, authorization, access and revocation create audit events.
 - Existing offline QR/recovery-phrase prototype remains separate and unchanged.
