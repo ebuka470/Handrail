@@ -84,9 +84,11 @@ export async function decryptHandoff(envelope: HandoffEnvelope, passphrase: stri
     throw new Error("The recovery phrase is incorrect or this package has been modified.");
   }
 }
-export function parseEnvelope(value: string): HandoffEnvelope {
-  const parsed = JSON.parse(value) as HandoffEnvelope;
-  if (!parsed || parsed.protocol !== "handrail.transfer.v1") throw new Error("This is not a valid Handrail transfer QR.");
+export function parseEnvelope(value: string): HandoffEnvelope | HandoffBundleManifest {
+  const parsed = JSON.parse(value) as HandoffEnvelope | HandoffBundleManifest;
+  if (!parsed || (parsed.protocol !== "handrail.transfer.v1" && parsed.protocol !== "handrail.bundle.v1")) {
+    throw new Error("This is not a valid Handrail transfer QR.");
+  }
   return parsed;
 }
 
