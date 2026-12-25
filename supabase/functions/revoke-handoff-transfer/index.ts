@@ -42,7 +42,7 @@ Deno.serve(async (req: Request) => {
       .eq("user_id", authData.user.id).eq("active", true).in("role", ["owner","admin","clinician"]).maybeSingle();
     if (!membership) return response(403, { error: "Only a sending-facility member can revoke this transfer." });
     if (["revoked", "expired"].includes(transfer.status)) return response(200, { status: transfer.status });
-    const { error: updateError } = await admin.from("handoff_transfers").update({
+    const { data: revoked, error: updateError } = await admin.from("handoff_transfers").update({
       status: "revoked",
       secret_hash: null,
       secret_salt: null,
@@ -50,8 +50,9 @@ Deno.serve(async (req: Request) => {
       grant_expires_at: null,
       revoked_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-    }).eq("id", transfer.id).in("status", ["created", "authorized"]);
+    }).eq("id", transfer.id).in("status", ["created", "authorized"]).select("id").maybeSingle();
     if (updateError) return response(500, { error: "Could not revoke this transfer." });
+    if (!revoked) return response(409, { error: "The transfer changed state before revocation. Refresh and try again." });
     await admin.from("audit_events").insert({
       actor_id: authData.user.id,
       facility_id: transfer.sender_facility_id,
