@@ -13,6 +13,7 @@
 - Added a clinician review interface with editable fields, confidence labels, source excerpts/pages and warnings.
 - Added a restricted review operation that applies reviewed values to the current draft version and appends an audit event. The privileged implementation lives in the non-exposed `private` schema; the public RPC wrapper is security-invoker.
 - Preserved the existing manual handoff entry and dispatch workflow. AI is optional and cannot dispatch a handoff.
+- Added an explicit sending-facility clinician/administrator approval step before dispatch. Database dispatch now rejects unreviewed current versions; any clinical-content edit clears the prior approval.
 
 ## Supabase deployment
 
