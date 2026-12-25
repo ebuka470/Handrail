@@ -47,7 +47,7 @@ export function buildHandoffFhirBundle(input: FhirInput) {
     resourceType: "Patient",
     id: input.patient.id,
     identifier: input.patient.local_reference ? [{
-      system: "urn:handrail:facility-local-reference",
+      system: "https://handrail.app/identifiers/facility-local-reference",
       value: input.patient.local_reference,
     }] : undefined,
     name: [{ use: "official", family: input.patient.family_name, given: [input.patient.given_name] }],
@@ -138,10 +138,10 @@ export function buildHandoffFhirBundle(input: FhirInput) {
   }
   return {
     resourceType: "Bundle",
-    id: input.handoff.id,
+    id: `${input.handoff.id}-v${input.version.version_number}`,
     identifier: {
-      system: "urn:ietf:rfc:3986",
-      value: `urn:uuid:${input.handoff.id}:version:${input.version.version_number}`,
+      system: "https://handrail.app/identifiers/handoff-version",
+      value: `${input.handoff.id}:v${input.version.version_number}`,
     },
     type: "collection",
     timestamp: new Date().toISOString(),
