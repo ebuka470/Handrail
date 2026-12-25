@@ -120,6 +120,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
             <p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">{value ? String(value) : "Not provided"}</p>
           </div>)}
           <div className="mt-6 border-t border-slate-100 pt-4">
+            {error && <p className="mb-3 rounded-lg bg-red-50 p-3 text-xs text-red-700">{error}</p>}
             {receipt ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
               <div className="flex items-center gap-2 text-sm font-bold text-emerald-800"><CheckCircle2 size={16}/>Receipt acknowledged</div>
               <p className="mt-2 text-xs leading-5 text-emerald-900">Version {packet.handoff.version} · {new Date(receipt.acknowledged_at).toLocaleString()}</p>
