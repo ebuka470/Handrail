@@ -32,7 +32,6 @@ function App(){
   const [showFacilityMenu,setShowFacilityMenu]=useState(false);
   const location=useLocation();
   const navigate=useNavigate();
-  if(location.pathname==="/receive") return <ReceivePage/>;
 
   useEffect(()=>{
     const path=location.pathname;
@@ -156,6 +155,7 @@ function App(){
     setNotice({kind:"success",text:"Handoff draft created."});setSection("handoffs");setSelected(null);refresh();navigate("/handoffs");
   }
 
+  if(location.pathname==="/receive") return <ReceivePage/>;
   if(!isSupabaseConfigured)return <ConfigScreen/>;
   if(loading)return <LoadingScreen/>;
   if(!user)return <AuthScreen/>;
@@ -335,7 +335,7 @@ function HandoffDetail({handoff:h,facility,online,onBack,onNotice,onRefresh}:{ha
  <aside className="space-y-4"><section className="panel p-5"><h2 className="font-extrabold">Handoff progress</h2><div className="mt-4 space-y-3">{["draft","dispatched","in_transit","received","acknowledged"].map((s,i)=>{const order=["draft","dispatched","in_transit","received","acknowledged"];const done=order.indexOf(h.status)>=i;return <div key={s} className="flex items-center gap-3"><span className={`flex h-6 w-6 items-center justify-center rounded-full ${done?"bg-emerald-100 text-emerald-700":"bg-slate-100 text-slate-400"}`}>{done?<Check size={13}/>:<span className="text-[10px]">{i+1}</span>}</span><span className={`text-sm capitalize ${done?"font-bold text-ink":"text-slate-400"}`}>{statusLabel(s)}</span></div>})}</div></section>
  {isSender&&h.status==="draft"?<section className="panel p-5"><h2 className="font-extrabold">Ready to dispatch?</h2><p className="mt-2 text-xs leading-5 text-slate-500">Confirm that a clinician has reviewed the information and documents. Dispatch creates a traceable transfer record.</p><button onClick={dispatch} disabled={busy} className="btn-primary mt-4 w-full">{busy?"Working…":"Dispatch handoff"}</button></section>:null}
  {!isSender&&["dispatched","in_transit","received","acknowledged"].includes(h.status)&&<section className="panel p-5"><h2 className="font-extrabold">Acknowledge receipt</h2><p className="mt-2 text-xs leading-5 text-slate-500">Acknowledgement confirms receipt of this version, not clinical acceptance or transfer of responsibility. Offline acknowledgements remain pending until the server confirms synchronization.</p><label className="label mt-4">Optional note</label><textarea className="field min-h-[70px]" value={note} onChange={e=>setNote(e.target.value)} placeholder="Receipt note…"/><button onClick={acknowledge} disabled={busy||history.some(v=>v.version_number===version.version_number&&false)} className="btn-primary mt-3 w-full">Acknowledge v{version.version_number}</button></section>}
- <TransferPanel handoff={h} version={version} patient={h.patient} senderName={h.sender?.name??"Sending facility"} recipientName={h.recipient?.name??"Receiving facility"}/><div className="rounded-xl border border-amber-100 bg-amber-50 p-4"><div className="flex items-center gap-2 text-xs font-bold text-amber-800"><AlertCircle size={15}/>Development build</div><p className="mt-2 text-[11px] leading-5 text-amber-800/80">The app shell is cached. A receipt acknowledgement can be queued only for a handoff already loaded in the active session. Patient records and documents are not cached and cannot be opened offline. QR clinical transfer and its facility key-verification protocol are not enabled. Do not use this build for real patient care.</p></div></aside></div></>
+ <TransferPanel handoff={h} version={version} patient={h.patient} senderName={h.sender?.name??"Sending facility"} recipientName={h.recipient?.name??"Receiving facility"} canCreate={isSender}/><div className="rounded-xl border border-amber-100 bg-amber-50 p-4"><div className="flex items-center gap-2 text-xs font-bold text-amber-800"><AlertCircle size={15}/>Development build</div><p className="mt-2 text-[11px] leading-5 text-amber-800/80">The app shell is cached. A receipt acknowledgement can be queued only for a handoff already loaded in the active session. Patient records and documents are not cached and cannot be opened offline. QR clinical transfer and its facility key-verification protocol are not enabled. Do not use this build for real patient care.</p></div></aside></div></>
 }
 function Info({label,value}:{label:string;value:string}){return <div className="rounded-xl bg-slate-50 p-3"><p className="label">{label}</p><p className="text-sm font-semibold">{value}</p></div>}
 export default App;
