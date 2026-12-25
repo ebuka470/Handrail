@@ -89,3 +89,119 @@ export function parseEnvelope(value: string): HandoffEnvelope {
   if (!parsed || parsed.protocol !== "handrail.transfer.v1") throw new Error("This is not a valid Handrail transfer QR.");
   return parsed;
 }
+
+
+export type HandoffBundleManifest = {
+  protocol: "handrail.bundle.v1";
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  senderFacility: string;
+  recipientFacility: string;
+  handoffId: string;
+  version: number;
+  kdf: "PBKDF2-SHA-256";
+  iterations: number;
+  salt: string;
+  iv: string;
+  fileName: string;
+  fileSize: number;
+  ciphertextHash: string;
+};
+
+export type HandoffBundleDocument = {
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  dataBase64: string;
+};
+
+async function sha256Hex(bytes: Uint8Array) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function encryptHandoffBundle(input: {
+  handoffId: string;
+  version: number;
+  senderFacility: string;
+  recipientFacility: string;
+  clinicalRecord: Record<string, unknown>;
+  documents: HandoffBundleDocument[];
+  expiresInHours?: number;
+}, passphrase: string) {
+  if (!validateMnemonic(passphrase, wordlist)) throw new Error("Recovery phrase is invalid.");
+  const totalBytes = input.documents.reduce((sum, doc) => sum + doc.fileSize, 0);
+  if (totalBytes > 20 * 1024 * 1024) throw new Error("Offline bundles are limited to 20 MB of source documents.");
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const id = crypto.randomUUID();
+  const createdAt = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + (input.expiresInHours ?? 24) * 3600_000).toISOString();
+  const aad = encoder.encode([id, input.handoffId, input.version, expiresAt, input.recipientFacility].join("|"));
+  const key = await deriveKey(passphrase, salt);
+  const plaintext = encoder.encode(JSON.stringify({
+    clinicalRecord: input.clinicalRecord,
+    documents: input.documents,
+  }));
+  const encrypted = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: aad, tagLength: 128 },
+    key,
+    plaintext,
+  ));
+  const fileName = `handrail-${id}.hrl`;
+  const manifest: HandoffBundleManifest = {
+    protocol: "handrail.bundle.v1",
+    id,
+    createdAt,
+    expiresAt,
+    senderFacility: input.senderFacility,
+    recipientFacility: input.recipientFacility,
+    handoffId: input.handoffId,
+    version: input.version,
+    kdf: "PBKDF2-SHA-256",
+    iterations: ITERATIONS,
+    salt: toBase64(salt),
+    iv: toBase64(iv),
+    fileName,
+    fileSize: encrypted.byteLength,
+    ciphertextHash: await sha256Hex(encrypted),
+  };
+  return { manifest, blob: new Blob([encrypted], { type: "application/octet-stream" }), fileName };
+}
+
+export async function decryptHandoffBundle(
+  manifest: HandoffBundleManifest,
+  file: File,
+  passphrase: string,
+) {
+  if (manifest.protocol !== "handrail.bundle.v1" || manifest.kdf !== "PBKDF2-SHA-256" || manifest.iterations !== ITERATIONS) {
+    throw new Error("Unsupported or invalid Handrail offline bundle.");
+  }
+  if (Date.now() > Date.parse(manifest.expiresAt)) throw new Error("This transfer package has expired.");
+  if (file.size !== manifest.fileSize || file.size > 30 * 1024 * 1024) throw new Error("The selected encrypted bundle does not match this QR manifest.");
+  if (!validateMnemonic(passphrase.trim().toLowerCase(), wordlist)) throw new Error("Enter the complete recovery phrase.");
+  const encrypted = new Uint8Array(await file.arrayBuffer());
+  if (await sha256Hex(encrypted) !== manifest.ciphertextHash) throw new Error("The encrypted bundle file does not match the QR manifest.");
+  const aad = encoder.encode([manifest.id, manifest.handoffId, manifest.version, manifest.expiresAt, manifest.recipientFacility].join("|"));
+  const key = await deriveKey(passphrase.trim().toLowerCase(), fromBase64(manifest.salt));
+  try {
+    const plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: fromBase64(manifest.iv), additionalData: aad, tagLength: 128 },
+      key,
+      encrypted,
+    );
+    const payload = JSON.parse(decoder.decode(plain)) as {
+      clinicalRecord: Record<string, unknown>;
+      documents: HandoffBundleDocument[];
+    };
+    return {
+      ...payload.clinicalRecord,
+      handoffId: manifest.handoffId,
+      version: manifest.version,
+      documents: payload.documents ?? [],
+    };
+  } catch {
+    throw new Error("The recovery phrase is incorrect or this bundle has been modified.");
+  }
+}
