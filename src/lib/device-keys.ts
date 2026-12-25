@@ -13,7 +13,7 @@ export async function createAndStoreDeviceKey(facilityId:string){
  const publicKey=await crypto.subtle.exportKey("jwk",pair.publicKey);
  const canonical=JSON.stringify({crv:publicKey.crv,kty:publicKey.kty,x:publicKey.x,y:publicKey.y});
  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical));
- const fingerprint=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+ const fingerprint=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
  const db=await openDb();
  await new Promise<void>((resolve,reject)=>{
   const tx=db.transaction(STORE,"readwrite");tx.objectStore(STORE).put(pair.privateKey,facilityId+":"+fingerprint);
