@@ -256,7 +256,7 @@ Deno.serve(async (req: Request) => {
       if (transfer.authorized_user_id) {
         const { data: activeMembership } = await admin.from("facility_memberships").select("id")
           .eq("facility_id", transfer.recipient_facility_id)
-          .eq("user_id", transfer.authorized_user_id).eq("active", true).maybeSingle();
+          .eq("user_id", transfer.authorized_user_id).eq("active", true).in("role", ["owner","admin","clinician","coordinator"]).maybeSingle();
         if (!activeMembership || transfer.authorized_user_id !== userId) {
           return response(403, { error: "Receiving-facility access is no longer authorized." });
         }
