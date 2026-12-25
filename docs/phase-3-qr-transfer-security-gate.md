@@ -7,12 +7,13 @@ Status: **Tier 2 prototype implemented; Tier 1 and Tier 3 remain gated.**
 The current application can create a compact encrypted QR package from a dispatched handoff version.
 
 - Each package gets a new random 128-bit BIP-39 recovery phrase.
+- The encrypted bundle file is SHA-256 hashed and checked against the QR manifest before decryption.
 - The phrase is delivered separately from the QR.
 - PBKDF2-HMAC-SHA-256 (600,000 iterations, random 128-bit salt) derives an AES-256-GCM key.
 - AES-GCM uses a random 96-bit IV and 128-bit authentication tag.
 - Transfer ID, handoff ID, version, expiry and destination facility are authenticated as additional data.
 - The receiver decrypts locally through the public /receive route.
-- The QR package is limited to compact structured clinical content; supporting PDFs and high-resolution images are not embedded.
+- The QR contains only a small bundle manifest. The encrypted `.hrl` file carries the structured clinical packet and supported PDF/image attachments (up to 20 MB of source documents).
 - Local access events are marked as local-only and are not represented as server-confirmed audit events.
 
 ## Explicit Tier 2 limitations
@@ -61,7 +62,7 @@ If no recovery key is available, the app must not claim that the full clinical r
 - Package metadata tampering invalidates authentication.
 - Expired package behavior is disclosed and tested under altered device clocks.
 - QR contains no plaintext patient identifiers or clinical data.
-- Large documents are not embedded in QR.
+- Large documents are never embedded in QR; they are carried only in the encrypted bundle file.
 - Local-only audit events are never displayed as server-confirmed.
 - A copied package's revocation limitation is clearly communicated.
 - Tier 1 keys cannot be substituted or silently downgraded.
