@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Building2, Check, Copy, KeyRound, MailPlus, ShieldCheck, UserMinus, Users } from "lucide-react";
+import { Building2, Copy, KeyRound, MailPlus, ShieldCheck, UserMinus } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Facility } from "../types";
 
@@ -22,9 +22,13 @@ export default function FacilityAdmin({facility,userId,onNotice}:Props){
  async function load(){
   if(!supabase)return;
   setLoading(true);
-  const {data,error}=await supabase.from("facility_memberships").select("user_id,role,profiles(display_name,email)").eq("facility_id",facility.id).eq("active",true).order("created_at");
+  const {data,error}=await supabase.from("facility_memberships").select("user_id,role,active").eq("facility_id",facility.id).eq("active",true).order("created_at");
   if(error){onNotice({kind:"error",text:error.message});setLoading(false);return}
-  const rows=(data??[]) as Member[];
+  const base=(data??[]) as Member[];
+  const ids=base.map(x=>x.user_id);
+  const {data:profiles}=ids.length?await supabase.from("profiles").select("id,display_name,email").in("id",ids):{data:[] as any[]};
+  const profileMap=new Map((profiles??[]).map((p:any)=>[p.id,{display_name:p.display_name,email:p.email}]));
+  const rows=base.map(x=>({...x,profiles:profileMap.get(x.user_id)??null}));
   setMembers(rows);
   setMyRole(rows.find(x=>x.user_id===userId)?.role??"viewer");
   const {data:facilityRow}=await supabase.from("facilities").select("verification_status").eq("id",facility.id).single();
@@ -38,7 +42,7 @@ export default function FacilityAdmin({facility,userId,onNotice}:Props){
   const {data,error}=await supabase.rpc("create_facility_invite",{target_facility:facility.id,invite_email:email.trim(),invite_role:role});
   setBusy(false);
   if(error){onNotice({kind:"error",text:error.message});return}
-  const link=`${window.location.origin}/?invite=${encodeURIComponent(data)}`;
+  const link=`${window.location.origin}/#invite=${encodeURIComponent(data)}`;
   setInviteLink(link);setEmail("");onNotice({kind:"success",text:"Invitation created. Share the link only with the invited email address; it expires in 7 days."});
  }
  async function updateRole(member:Member,newRole:string){
