@@ -35,7 +35,7 @@
 - Facility membership is not proof of professional licensure.
 - Passcode delivery remains an operational responsibility; QR and passcode should travel separately.
 - Online transfer requires connectivity. The existing offline package has different revocation and audit limitations.
-- Online guest acknowledgement is not yet implemented. The current acknowledgement workflow requires an authenticated recipient-facility member.
+- Online acknowledgement is now recorded against the exact transfer version. Authenticated facility members are attributed to their account; guest passcode receipts are explicitly labelled as identity-unverified. The existing signed-in acknowledgement path remains available.
 - Transfer creation currently supports one intended recipient facility per handoff.
 - The directory is still not an authoritative national facility registry.
 
