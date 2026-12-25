@@ -56,7 +56,8 @@ The core workflow is designed for facilities that may have paper records, interm
 - Supabase API/Auth/Storage/Function responses are never cached
 - Clinical records and documents are not cached by the service worker
 
-### Facility administration (new)
+### Facility administration
+
 - Facility owner/admin workspace with team roster
 - Email-bound, single-use invitation links with 256-bit random tokens; only token hashes are stored
 - Invitation claims require a confirmed account email matching the invited address
@@ -65,6 +66,14 @@ The core workflow is designed for facilities that may have paper records, interm
 - Facility identity status: unverified, pending review, verified or rejected
 - Facility verification is separate from workspace ownership and professional licensure
 - Invitation tokens are placed in URL fragments, not sent in HTTP request URLs
+
+### Registered-facility device trust (foundation)
+- Public P-256 ECDH device keys are registered only for independently verified facilities
+- Device private keys are generated as non-exportable Web Crypto keys and stored locally in IndexedDB
+- Device enrollment starts pending and requires approval by a different facility administrator
+- Administrators can revoke device keys; key actions are audit logged
+- Public keys are discoverable to authenticated senders; private keys are never uploaded
+- This is enrollment infrastructure only: ECDH/HKDF/AES-GCM recipient encryption and QR integration remain to be implemented
 
 ## Not yet implemented
 
