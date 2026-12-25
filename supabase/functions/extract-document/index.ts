@@ -22,7 +22,10 @@ function toBase64(bytes: Uint8Array) {
 }
 
 function parseModelJson(text: string) {
-  const cleaned = text.trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/i, "");
+  const marker = String.fromCharCode(96).repeat(3);
+  const cleaned = text.trim()
+    .replace(new RegExp("^" + marker + "(?:json)?\\s*", "i"), "")
+    .replace(new RegExp("\\s*" + marker + "$", "i"), "");
   return JSON.parse(cleaned);
 }
 
