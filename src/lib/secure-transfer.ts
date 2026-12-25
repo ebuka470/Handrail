@@ -1,5 +1,5 @@
 import { generateMnemonic, validateMnemonic } from "@scure/bip39";
-import { wordlist } from "@scure/bip39/wordlists/english";
+import { wordlist } from "@scure/bip39/wordlists/english.js";
 
 export type HandoffEnvelope = {
   protocol: "handrail.transfer.v1";
@@ -32,8 +32,9 @@ function fromBase64(value: string) {
 }
 async function deriveKey(passphrase: string, salt: Uint8Array) {
   const material = await crypto.subtle.importKey("raw", encoder.encode(passphrase.normalize("NFKD")), "PBKDF2", false, ["deriveKey"]);
+  const saltBuffer = Uint8Array.from(salt).buffer;
   return crypto.subtle.deriveKey(
-    { name: "PBKDF2", hash: "SHA-256", salt, iterations: ITERATIONS },
+    { name: "PBKDF2", hash: "SHA-256", salt: saltBuffer, iterations: ITERATIONS },
     material,
     { name: "AES-GCM", length: 256 },
     false,
