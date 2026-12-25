@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import QRCode from "qrcode";
 import { KeyRound, QrCode, Copy, ShieldCheck, Clock3 } from "lucide-react";
 import { createRecoveryPassphrase, encryptHandoff } from "../lib/secure-transfer";
