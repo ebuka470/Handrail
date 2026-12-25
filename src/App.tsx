@@ -202,7 +202,7 @@ function App(){
         </div>
         <div className="flex items-center gap-3">
           <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500 sm:flex"><span className={`h-2 w-2 rounded-full ${online?"bg-mint":"bg-red-500"}`}/>{user.email}</div><div className={`rounded-full px-3 py-2 text-[11px] font-bold ${online?"bg-emerald-50 text-emerald-700":"bg-red-50 text-red-700"}`}>{online?"Online":"Offline"}{pendingSync>0?` · ${pendingSync} pending`: ""}</div>
-          <button className="relative rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500" onClick={()=>setNotice({kind:"success",text:"You're all caught up."})}><Bell size={17}/></button>
+          <button className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500" title="Facility settings" onClick={()=>{setSection("facility");navigate("/facility")}}><Settings size={17}/></button><button className="relative rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500" onClick={()=>setNotice({kind:"success",text:"You're all caught up."})}><Bell size={17}/></button>
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">{initials(facility.name)}</div>
         </div>
       </header>
