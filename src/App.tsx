@@ -161,7 +161,7 @@ function App(){
   if(!isSupabaseConfigured)return <ConfigScreen/>;
   if(loading)return <LoadingScreen/>;
   if(!user)return <AuthScreen/>;
-  const inviteToken=new URLSearchParams(location.search).get("invite");
+  const inviteToken=new URLSearchParams(location.hash.replace(/^#/,"")).get("invite") || new URLSearchParams(location.search).get("invite");
   if(inviteToken)return <InviteAcceptScreen token={inviteToken}/>;
   if(!facility)return <FacilitySetup onCreate={createFacility} busy={busy} email={user.email??""} onSignOut={signOut}/>;
 
