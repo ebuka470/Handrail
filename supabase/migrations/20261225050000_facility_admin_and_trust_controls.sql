@@ -81,9 +81,9 @@ begin
  if invite_role not in ('admin','clinician','coordinator','viewer') then raise exception 'Invalid invitation role'; end if;
  if invite_role='admin' and not private.has_facility_role(target_facility,array['owner']::public.facility_role[]) then raise exception 'Only the facility owner can invite an administrator'; end if;
  selected_role:=invite_role::public.facility_role;
- raw_token:=encode(gen_random_bytes(32),'hex');
+ raw_token:=encode(extensions.gen_random_bytes(32),'hex');
  insert into private.facility_invites(facility_id,email,role,token_hash,created_by,expires_at)
- values(target_facility,normalized_email,selected_role,digest(raw_token,'sha256'),auth.uid(),now()+interval '7 days');
+ values(target_facility,normalized_email,selected_role,extensions.digest(raw_token,'sha256'),auth.uid(),now()+interval '7 days');
  insert into public.audit_events(actor_id,facility_id,event_type,event_data)
  values(auth.uid(),target_facility,'facility.invite_created',jsonb_build_object('email',normalized_email,'role',invite_role));
  return raw_token;
@@ -97,7 +97,7 @@ begin
  caller_email:=lower(coalesce(auth.jwt()->>'email',''));
  if caller_email='' then raise exception 'A verified account email is required'; end if;
  select * into inv from private.facility_invites
- where token_hash=digest(coalesce(invite_token,''),'sha256') for update;
+ where token_hash=extensions.digest(coalesce(invite_token,''),'sha256') for update;
  if not found then raise exception 'Invitation is invalid'; end if;
  if inv.accepted_at is not null then raise exception 'Invitation has already been used'; end if;
  if inv.expires_at<=now() then raise exception 'Invitation has expired'; end if;
