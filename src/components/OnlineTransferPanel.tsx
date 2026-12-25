@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 import type { Handoff } from "../types";
 
 type Notice = { kind: "error" | "success"; text: string };
-type CreatedTransfer = { locator: string; passcode: string; expires_at: string; guest_access_enabled: boolean };
+type CreatedTransfer = { transfer_id: string; locator: string; passcode: string; expires_at: string; guest_access_enabled: boolean };
 
 export default function OnlineTransferPanel({ handoff, canCreate, onNotice }: {
   handoff: Handoff;
@@ -42,6 +42,7 @@ export default function OnlineTransferPanel({ handoff, canCreate, onNotice }: {
       url.searchParams.set("locator", locator);
       const image = await QRCode.toDataURL(url.toString(), { errorCorrectionLevel: "M", margin: 2, width: 360 });
       setCreated({
+        transfer_id: String(data.transfer_id),
         locator,
         passcode: String(data.passcode),
         expires_at: String(data.expires_at),
@@ -54,6 +55,22 @@ export default function OnlineTransferPanel({ handoff, canCreate, onNotice }: {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function revoke() {
+    if (!supabase || !created) return;
+    setBusy(true);
+    const { data, error } = await supabase.functions.invoke("revoke-handoff-transfer", {
+      body: { transfer_id: created.transfer_id },
+    });
+    setBusy(false);
+    if (error || data?.error) {
+      onNotice({ kind: "error", text: data?.error || error?.message || "Could not revoke this transfer." });
+      return;
+    }
+    setCreated(null);
+    setQr("");
+    onNotice({ kind: "success", text: "Online transfer revoked. Its locator and access grant can no longer be used." });
   }
 
   async function copyPasscode() {
@@ -98,6 +115,7 @@ export default function OnlineTransferPanel({ handoff, canCreate, onNotice }: {
         <button onClick={copyPasscode} className="btn-secondary mt-2 inline-flex items-center gap-2"><Copy size={14}/>Copy passcode</button>
         <p className="mt-2 text-[11px] leading-5 text-amber-800">Share this passcode separately from the QR. It is displayed only once and cannot be recovered from Handrail.</p>
       </div>
+      <button className="btn-secondary w-full border border-red-200 bg-red-50 text-red-700" disabled={busy} onClick={revoke}>Revoke this transfer</button>
       <div className="rounded-lg bg-slate-50 p-3 text-[11px] leading-5 text-slate-600">
         <p className="flex items-center gap-2 font-semibold"><ShieldCheck size={14}/>Access controls</p>
         <p className="mt-1">{created.guest_access_enabled ? "Guest mode: passcode possession only; professional identity is not verified." : "Facility mode: authenticated account and active receiving-facility membership are required, in addition to the passcode."}</p>
