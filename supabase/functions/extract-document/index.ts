@@ -37,7 +37,7 @@ Deno.serve(async (req: Request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
-  const model = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash";
+  const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
   if (!url || !anonKey || !serviceKey) return reply(503, { error: "Server configuration is incomplete." });
   if (!geminiKey) return reply(503, { error: "Document extraction is not configured yet. Ask a platform administrator to configure the AI provider." });
 
@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
 
     const allowed = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
     if (!allowed.includes(document.mime_type)) return reply(415, { error: "This file type is not supported for extraction." });
-    if (Number(document.file_size) > 15 * 1024 * 1024) return reply(413, { error: "Files must be 15 MB or smaller." });
+    if (Number(document.file_size) > 10 * 1024 * 1024) return reply(413, { error: "AI extraction supports files up to 10 MB. The document remains available for manual review." });
 
     const { data: previousExtraction } = await admin.from("document_extractions")
       .select("status,extracted_data,updated_at")
@@ -147,15 +147,15 @@ Return one JSON object only with this shape:
 }
 For urgency, only map an explicit urgency label in the document to the allowed values. If no explicit label exists, return null. Do not include patient identity fields in the generated summary.`;
 
-    const modelResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+    const modelResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [
           { text: prompt },
           { inline_data: { mime_type: document.mime_type, data: toBase64(bytes) } },
         ] }],
-        generationConfig: { temperature: 0.1, responseMimeType: "application/json" },
+        generationConfig: { temperature: 0.1, maxOutputTokens: 2048, responseMimeType: "application/json" },
       }),
     });
     if (!modelResponse.ok) {
