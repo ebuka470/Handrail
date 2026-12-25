@@ -28,6 +28,8 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [assurance, setAssurance] = useState("");
+  const [grantToken, setGrantToken] = useState("");
+  const [receipt, setReceipt] = useState<{ acknowledged_at: string; assurance: string } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -56,6 +58,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
       return;
     }
     setAssurance(String(unlocked.assurance || ""));
+    setGrantToken(String(unlocked.grant_token || ""));
     const { data: full, error: fullError } = await supabase.functions.invoke("resolve-handoff-transfer", {
       body: { action: "full", locator, grant_token: unlocked.grant_token },
     });
@@ -66,6 +69,24 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
     }
     setPacket(full as FullPacket);
     setPasscode("");
+  }
+
+  async function acknowledge() {
+    if (!supabase || !grantToken) return;
+    setBusy(true);
+    setError("");
+    const { data, error } = await supabase.functions.invoke("resolve-handoff-transfer", {
+      body: { action: "acknowledge", locator, grant_token: grantToken },
+    });
+    setBusy(false);
+    if (error || data?.error) {
+      setError(data?.error || error?.message || "Could not record receipt.");
+      return;
+    }
+    setReceipt({
+      acknowledged_at: String(data.acknowledged_at || new Date().toISOString()),
+      assurance: String(data.assurance || "Receipt recorded"),
+    });
   }
 
   if (packet) {
@@ -98,6 +119,17 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
             <p className="label">{String(label)}</p>
             <p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">{value ? String(value) : "Not provided"}</p>
           </div>)}
+          <div className="mt-6 border-t border-slate-100 pt-4">
+            {receipt ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+              <div className="flex items-center gap-2 text-sm font-bold text-emerald-800"><CheckCircle2 size={16}/>Receipt acknowledged</div>
+              <p className="mt-2 text-xs leading-5 text-emerald-900">Version {packet.handoff.version} · {new Date(receipt.acknowledged_at).toLocaleString()}</p>
+              <p className="mt-1 text-[11px] leading-5 text-emerald-800">{receipt.assurance}. This confirms receipt of the packet, not clinical acceptance or transfer of responsibility.</p>
+            </div> : <div>
+              <h2 className="font-extrabold">Acknowledge receipt</h2>
+              <p className="mt-1 text-xs leading-5 text-slate-500">Confirm that this exact version reached your receiving workflow. This does not mean the referral was clinically accepted.</p>
+              <button className="btn-primary mt-3 w-full" disabled={busy} onClick={acknowledge}>{busy ? "Recording receipt…" : "Acknowledge version " + packet.handoff.version}</button>
+            </div>}
+          </div>
           <div className="mt-6 border-t border-slate-100 pt-4">
             <h2 className="font-extrabold">Supporting documents</h2>
             {packet.documents.length ? <div className="mt-3 space-y-2">{packet.documents.map(doc => <a key={doc.id} href={doc.signed_url || undefined} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border border-slate-100 p-3 text-sm font-semibold text-brand-700">
