@@ -15,6 +15,11 @@ async function sha256(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(value));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
+function maskEmail(value: string | null | undefined) {
+  if (!value || !value.includes("@")) return "not available";
+  const [local, domain] = value.split("@");
+  return (local.length < 2 ? local[0] : local[0] + "***" + local.slice(-1)) + "@" + domain;
+}
 function equalConstantTime(a: string, b: string) {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -42,9 +47,11 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   }) : null;
   let userId: string | null = null;
+  let userEmail: string | null = null;
   if (userClient) {
     const { data } = await userClient.auth.getUser();
     userId = data.user?.id ?? null;
+    userEmail = data.user?.email?.trim().toLowerCase() ?? null;
   }
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
@@ -56,7 +63,7 @@ Deno.serve(async (req: Request) => {
 
     const locatorHash = await sha256(locator);
     const { data: transfer, error: transferError } = await admin.from("handoff_transfers")
-      .select("id,handoff_id,handoff_version_id,sender_facility_id,recipient_facility_id,locator_hash,secret_hash,secret_salt,grant_hash,grant_expires_at,guest_access_enabled,status,failed_attempts,locked_until,expires_at,authorized_user_id")
+      .select("id,handoff_id,handoff_version_id,sender_facility_id,recipient_facility_id,locator_hash,secret_hash,secret_salt,grant_hash,grant_expires_at,guest_access_enabled,recipient_email,status,failed_attempts,locked_until,expires_at,authorized_user_id")
       .eq("locator_hash", locatorHash).maybeSingle();
     if (transferError || !transfer) return response(404, { error: "This transfer link is invalid or unavailable." });
 
@@ -82,14 +89,16 @@ Deno.serve(async (req: Request) => {
         urgency: version?.urgency ?? "Not specified",
         supporting_documents: documentCount ?? 0,
         expires_at: transfer.expires_at,
-        guest_access_enabled: transfer.guest_access_enabled,
-        identity_assurance: transfer.guest_access_enabled
-          ? "Passcode possession can be used; professional identity is not independently verified."
-          : "An authenticated member of the receiving facility is required in addition to the passcode.",
+        recipient_email_hint: maskEmail(transfer.recipient_email),
+        identity_assurance: "The sender-designated email must be verified through a secure link, followed by the separate one-time PIN.",
       });
     }
 
     if (action === "unlock") {
+      if (!userId || !userEmail) return response(401, { error: "Verify the sender-designated work email using the secure link before entering the PIN." });
+      if (!transfer.recipient_email || userEmail !== String(transfer.recipient_email).trim().toLowerCase()) {
+        return response(403, { error: "This signed-in email does not match the intended recipient. Use the email designated by the sender." });
+      }
       if (transfer.status !== "created" || !transfer.secret_hash || !transfer.secret_salt) {
         return response(409, { error: "This transfer has already been unlocked or is no longer available." });
       }
@@ -103,18 +112,6 @@ Deno.serve(async (req: Request) => {
         return response(401, { error: "The passcode is incorrect or the transfer is unavailable." });
       }
 
-      let member = false;
-      if (userId) {
-        const { data: membership } = await admin.from("facility_memberships").select("id,role")
-          .eq("facility_id", transfer.recipient_facility_id).eq("user_id", userId).eq("active", true).in("role", ["owner","admin","clinician","coordinator"]).maybeSingle();
-        member = Boolean(membership);
-      }
-      if (!transfer.guest_access_enabled && !member) {
-        return response(userId ? 403 : 401, {
-          error: "Sign in with an active account at the receiving facility to unlock this transfer.",
-        });
-      }
-
       const grant = randomToken(32);
       const grantExpiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
       const { data: updatedTransfer, error: updateError } = await admin.from("handoff_transfers").update({
@@ -123,7 +120,7 @@ Deno.serve(async (req: Request) => {
         secret_salt: null,
         grant_hash: await sha256(grant),
         grant_expires_at: grantExpiresAt,
-        authorized_user_id: member ? userId : null,
+        authorized_user_id: userId,
         authorized_at: new Date().toISOString(),
         failed_attempts: 0,
         locked_until: null,
@@ -135,19 +132,23 @@ Deno.serve(async (req: Request) => {
       await admin.from("audit_events").insert({
         facility_id: transfer.recipient_facility_id,
         handoff_id: transfer.handoff_id,
-        actor_id: member ? userId : null,
+        actor_id: userId,
         event_type: "handoff.transfer_authorized",
-        event_data: { transfer_id: transfer.id, assurance: member ? "authenticated_facility_member_plus_passcode" : "guest_passcode_possession", version_id: transfer.handoff_version_id },
+        event_data: { transfer_id: transfer.id, assurance: "verified_recipient_email_plus_pin", version_id: transfer.handoff_version_id },
       });
       return response(200, {
         status: "authorized",
         grant_token: grant,
         expires_at: grantExpiresAt,
-        assurance: member ? "Authenticated receiving-facility member + passcode" : "Passcode possession only; identity not verified",
+        assurance: "Verified sender-designated email + separate one-time PIN",
       });
     }
 
     if (action === "acknowledge") {
+      if (!userId || userId !== transfer.authorized_user_id || !userEmail ||
+          userEmail !== String(transfer.recipient_email ?? "").trim().toLowerCase()) {
+        return response(403, { error: "Only the verified intended recipient can acknowledge this handoff." });
+      }
       if (transfer.status !== "authorized" || !transfer.grant_hash || !transfer.grant_expires_at) {
         return response(403, { error: "Verify this transfer before acknowledging receipt." });
       }
@@ -159,18 +160,7 @@ Deno.serve(async (req: Request) => {
         return response(403, { error: "The access grant is invalid." });
       }
 
-      let assuranceLevel: "authenticated_member" | "guest_passcode";
-      if (transfer.authorized_user_id) {
-        if (transfer.authorized_user_id !== userId) return response(403, { error: "This receipt belongs to a different signed-in receiver." });
-        const { data: membership } = await admin.from("facility_memberships").select("id")
-          .eq("facility_id", transfer.recipient_facility_id)
-          .eq("user_id", transfer.authorized_user_id).eq("active", true).in("role", ["owner","admin","clinician","coordinator"]).maybeSingle();
-        if (!membership) return response(403, { error: "Receiving-facility membership is no longer active." });
-        assuranceLevel = "authenticated_member";
-      } else {
-        if (!transfer.guest_access_enabled) return response(403, { error: "This transfer does not allow guest acknowledgement." });
-        assuranceLevel = "guest_passcode";
-      }
+      const assuranceLevel = "verified_email_plus_passcode";
 
       const { data: handoff } = await admin.from("handoffs")
         .select("id,status,current_version,received_at,acknowledged_at")
@@ -189,6 +179,19 @@ Deno.serve(async (req: Request) => {
           Date.now() > Date.parse(stillAuthorized.grant_expires_at)) {
         return response(403, { error: "This transfer was revoked or its access grant expired." });
       }
+
+      const receiverName = typeof body.receiver_name === "string" ? body.receiver_name.trim().slice(0, 120) : "";
+      const receiverRole = typeof body.receiver_role === "string" ? body.receiver_role.trim().slice(0, 80) : "";
+      const receiverFacility = typeof body.receiver_facility === "string" ? body.receiver_facility.trim().slice(0, 180) : "";
+      const receiverClaims = {
+        receiver_name: receiverName || null,
+        receiver_role: receiverRole || null,
+        receiver_facility_name: receiverFacility || null,
+        receiver_claimed_at: new Date().toISOString(),
+      };
+      const { error: claimsError } = await admin.from("handoff_transfers")
+        .update(receiverClaims).eq("id", transfer.id);
+      if (claimsError) return response(500, { error: "Could not save the optional receiver details. Please retry." });
 
       const { data: inserted, error: insertError } = await admin.from("acknowledgements").insert({
         handoff_id: transfer.handoff_id,
@@ -211,7 +214,7 @@ Deno.serve(async (req: Request) => {
         return response(200, {
           status: "already_acknowledged",
           acknowledged_at: existingReceipt.acknowledged_at,
-          assurance: existingReceipt.assurance_level === "guest_passcode" ? "Passcode-only receipt; receiver identity not verified" : "Authenticated receiving-facility member",
+          assurance: "Verified sender-designated email + separate one-time PIN",
         });
       }
 
@@ -227,16 +230,20 @@ Deno.serve(async (req: Request) => {
         handoff_id: transfer.handoff_id,
         actor_id: transfer.authorized_user_id,
         event_type: "handoff.transfer_acknowledged",
-        event_data: { transfer_id: transfer.id, version: version.version_number, assurance: assuranceLevel },
+        event_data: { transfer_id: transfer.id, version: version.version_number, assurance: assuranceLevel, receiver_name: receiverName || null, receiver_role: receiverRole || null, receiver_facility_name: receiverFacility || null },
       });
       return response(200, {
         status: "acknowledged",
         acknowledged_at: acknowledgedAt,
-        assurance: assuranceLevel === "guest_passcode" ? "Passcode-only receipt; receiver identity not verified" : "Authenticated receiving-facility member",
+        assurance: "Verified sender-designated email + separate one-time PIN",
       });
     }
 
     if (action === "full") {
+      if (!userId || userId !== transfer.authorized_user_id || !userEmail ||
+          userEmail !== String(transfer.recipient_email ?? "").trim().toLowerCase()) {
+        return response(403, { error: "Only the verified intended recipient can open this handoff." });
+      }
       if (transfer.status !== "authorized" || !transfer.grant_hash || !transfer.grant_expires_at) {
         return response(403, { error: "Complete passcode verification before requesting the full handoff." });
       }
@@ -252,14 +259,6 @@ Deno.serve(async (req: Request) => {
         .eq("id", transfer.handoff_id).single();
       if (handoffError || !handoff || handoff.status === "cancelled") {
         return response(409, { error: "The handoff is no longer available for this transfer." });
-      }
-      if (transfer.authorized_user_id) {
-        const { data: activeMembership } = await admin.from("facility_memberships").select("id")
-          .eq("facility_id", transfer.recipient_facility_id)
-          .eq("user_id", transfer.authorized_user_id).eq("active", true).in("role", ["owner","admin","clinician","coordinator"]).maybeSingle();
-        if (!activeMembership || transfer.authorized_user_id !== userId) {
-          return response(403, { error: "Receiving-facility access is no longer authorized." });
-        }
       }
       const [{ data: version, error: versionError }, { data: patient, error: patientError }, { data: documents }] = await Promise.all([
         admin.from("handoff_versions").select("*").eq("id", transfer.handoff_version_id).single(),

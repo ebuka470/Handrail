@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: handoff, error: handoffError } = await admin
       .from("handoffs")
-      .select("id,status,sender_facility_id,current_version")
+      .select("id,status,sender_facility_id,current_version,patient_id")
       .eq("id", version.handoff_id)
       .single();
     if (handoffError || !handoff) return reply(404, { error: "Handoff not found." });
@@ -85,12 +85,21 @@ Deno.serve(async (req: Request) => {
 
     const { data: membership } = await admin
       .from("facility_memberships")
-      .select("id")
+      .select("id,role")
       .eq("facility_id", handoff.sender_facility_id)
       .eq("user_id", authData.user.id)
       .eq("active", true)
+      .in("role", ["owner", "admin", "clinician"])
       .maybeSingle();
-    if (!membership) return reply(403, { error: "Only an active member of the sending facility can extract this document." });
+    if (!membership) return reply(403, { error: "Only authorized clinical staff at the sending facility can extract this document." });
+
+    const { data: aiAllowed, error: governanceError } = await admin.rpc("can_process_ai", {
+      target_facility: handoff.sender_facility_id,
+      target_patient: handoff.patient_id,
+    });
+    if (governanceError || aiAllowed !== true) {
+      return reply(403, { error: "External AI processing is disabled until facility governance approval and patient-specific documented authorization are recorded." });
+    }
 
     const allowed = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
     if (!allowed.includes(document.mime_type)) return reply(415, { error: "This file type is not supported for extraction." });
