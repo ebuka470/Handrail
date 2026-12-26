@@ -96,7 +96,7 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
     <label className="mt-4 block"><span className="label">Intended receiver’s work email</span><input className="field" type="email" autoComplete="email" value={recipientEmail} onChange={e=>setRecipientEmail(e.target.value)} maxLength={254} placeholder="receiver@facility.org" required/></label>
     <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-900">
       <p className="font-bold">Verified receiving · email link + PIN</p>
-      <p className="mt-1">The receiver verifies the sender-designated work email through a one-time secure link, then enters the separate PIN. They do not need a facility profile or workspace. Optional name and role details at acknowledgement remain self-reported.</p>
+      <p className="mt-1">The receiver verifies the sender-designated work email through a one-time secure link, then enters the separate PIN. No Handrail account or facility setup is required.</p>
     </div>
     <button className="btn-primary mt-3 w-full inline-flex items-center justify-center gap-2" disabled={!canGenerate || busy} onClick={generate}>
       {busy ? <Loader2 size={15} className="animate-spin"/> : <QrCode size={15}/>}
