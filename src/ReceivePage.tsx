@@ -70,7 +70,7 @@ export default function ReceivePage(){
   <div className="mx-auto max-w-2xl">
    <a href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-600"><ArrowLeft size={16}/>Handrail</a>
    <div className="mt-6 panel p-5 sm:p-7"><div className="flex items-center gap-2"><FileKey className="text-brand-600"/><span className="text-xs font-bold uppercase tracking-widest text-brand-600">Offline secure receiving</span></div>
-    <h1 className="mt-2 text-2xl font-extrabold">Receive a patient handoff</h1>
+    <h1 className="mt-2 text-2xl font-extrabold">Receive Handoff</h1>
     <p className="mt-2 text-sm leading-6 text-slate-500">Scan the QR manifest, select the matching encrypted bundle file, then enter the separate recovery phrase. Decryption happens on this device.</p>
     <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-900">The QR contains only package metadata. The encrypted file contains the clinical packet and supporting documents. This offline mode confirms possession of the recovery phrase, not professional identity or hospital affiliation.</div>
     <div className="mt-5"><div className="flex items-center justify-between"><label className="label">Transfer QR manifest</label><button className="btn-secondary inline-flex items-center gap-2" onClick={()=>setScanning(v=>!v)}><Camera size={15}/>{scanning?"Stop camera":"Scan QR"}</button></div>
