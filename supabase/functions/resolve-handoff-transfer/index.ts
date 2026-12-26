@@ -283,7 +283,7 @@ Deno.serve(async (req: Request) => {
         handoff_id: transfer.handoff_id,
         actor_id: transfer.authorized_user_id,
         event_type: "handoff.transfer_accessed",
-        event_data: { transfer_id: transfer.id, version: version.version_number, assurance: transfer.authorized_user_id ? "authenticated_facility_member_plus_passcode" : "guest_passcode_possession" },
+        event_data: { transfer_id: transfer.id, version: version.version_number, assurance: "verified_recipient_email_plus_pin" },
       });
       const { data: latestTransfer } = await admin.from("handoff_transfers")
         .select("status,grant_hash,grant_expires_at")
@@ -311,7 +311,7 @@ Deno.serve(async (req: Request) => {
           urgency: version.urgency,
         },
         documents: files,
-        assurance: transfer.authorized_user_id ? "Authenticated receiving-facility member + passcode" : "Passcode possession only; identity not verified",
+        assurance: "Verified sender-designated email + separate one-time PIN",
         access_expires_at: transfer.grant_expires_at,
       });
     }
