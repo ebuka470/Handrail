@@ -15,7 +15,6 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
 }) {
   const [busy, setBusy] = useState(false);
   const [expires, setExpires] = useState("24");
-  const [guestAccess, setGuestAccess] = useState(false);
   const [created, setCreated] = useState<CreatedTransfer | null>(null);
   const [qr, setQr] = useState("");
 
@@ -122,6 +121,6 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
         <p className="mt-1">Expires {new Date(created.expires_at).toLocaleString()}. The access grant lasts 10 minutes after successful verification.</p>
       </div>
     </div>}
-    <p className="mt-3 flex items-start gap-2 text-[10px] leading-4 text-slate-400"><UserRoundCheck size={13} className="mt-0.5 shrink-0"/>A passcode proves possession of a secret, not professional licensure. Facility membership is a separate check and does not itself prove licensure.</p>
+    <p className="mt-3 flex items-start gap-2 text-[10px] leading-4 text-slate-400"><UserRoundCheck size={13} className="mt-0.5 shrink-0"/>A passcode proves possession of a secret, not professional licensure. The receiver details are self-reported and do not independently prove professional identity or licensure.</p>
   </section>;
 }
