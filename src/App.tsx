@@ -337,6 +337,9 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
  const [showRequest,setShowRequest]=useState(false);
  const [requestBusy,setRequestBusy]=useState(false);
  const [requestNotice,setRequestNotice]=useState("");
+ const [verificationRequestId,setVerificationRequestId]=useState("");
+ const [verificationStatus,setVerificationStatus]=useState("");
+ const [verificationBusy,setVerificationBusy]=useState(false);
  const [requestForm,setRequestForm]=useState({name:"",type:"clinic",city:"",state:"",address:"",phone:"",notes:""});
  const [form,setForm]=useState({patient_id:"",recipient_facility_id:"",referral_reason:"",clinical_summary:"",history:"",relevant_history:"",medications:"",allergies:"",requested_action:"",urgency:"routine"});
  async function searchDirectory(){
@@ -352,20 +355,38 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
   setDestinations(matches.filter(f=>f.verification_status==="verified"));
   setUnverifiedCount(matches.filter(f=>f.verification_status!=="verified").length);
  }
+ async function runFacilityVerification(requestId:string){
+  if(!supabase||!requestId)return;
+  setVerificationBusy(true);
+  const {data,error}=await supabase.functions.invoke("verify-facility-directory-request",{body:{request_id:requestId}});
+  setVerificationBusy(false);
+  if(error){setVerificationStatus("registry_unavailable");setRequestNotice("Request saved. NHFR verification could not run yet; the facility remains unavailable for referrals. You can retry this check later.");return}
+  const status=String(data?.registry_status??"registry_unavailable");
+  setVerificationStatus(status);
+  const messages:Record<string,string>={
+   awaiting_credentials:"Request saved. NHFR API access is pending; the facility remains unavailable for referrals. Retry the check after the NHFR key is configured.",
+   matched:"NHFR matched this facility. Its directory entry has been created; receiving staff must still be authorized in Handrail before accessing referrals.",
+   needs_review:"NHFR returned an ambiguous or incomplete result. The facility remains unavailable until reviewed.",
+   no_match:"No exact NHFR match was found. The facility remains unavailable until its details are checked.",
+   registry_unavailable:"NHFR is temporarily unavailable or returned an unsupported response. The request is saved and can be retried."
+  };
+  setRequestNotice(messages[status]??"Request saved. Verification is pending; the facility remains unavailable for referrals.");
+ }
  async function requestUnlistedFacility(){
   if([requestForm.name,requestForm.city,requestForm.state].some(value=>value.trim().length<2)){setRequestNotice("Enter the facility name, city and state.");return}
   if(!supabase)return;
   setRequestBusy(true);setRequestNotice("");
-  const {error}=await supabase.rpc("request_facility_directory_listing",{
+  const {data:requestId,error}=await supabase.rpc("request_facility_directory_listing",{
    requesting_facility_id:currentFacility.id,facility_name:requestForm.name,facility_type:requestForm.type,
    facility_city:requestForm.city,facility_state:requestForm.state,facility_address:requestForm.address||null,
    facility_phone:requestForm.phone||null,request_notes:requestForm.notes||null
   });
   setRequestBusy(false);
   if(error){setRequestNotice(error.message);return}
-  setRequestNotice("Request submitted for review. This destination will become selectable only after verification. No referral has been sent.");
+  setVerificationRequestId(String(requestId));
   setRequestForm({name:"",type:"clinic",city:"",state:"",address:"",phone:"",notes:""});
   setShowRequest(false);
+  await runFacilityVerification(String(requestId));
  }
  const [step,setStep]=useState(0);
  const set=(k:keyof typeof form,v:string)=>setForm({...form,[k]:v});
@@ -385,7 +406,7 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
    <label className="block"><span className="label">Receiving facility <span className="font-normal text-slate-400">· verified destinations only</span></span><select className="field" required value={form.recipient_facility_id} onChange={e=>set("recipient_facility_id",e.target.value)}><option value="">Select a verified facility</option>{destinations.map(f=><option key={f.id} value={f.id}>{f.name}{f.city?", "+f.city:""}</option>)}</select></label>
    <div className="rounded-xl border border-slate-200 p-3">
     <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-bold">Facility not listed?</p><p className="mt-1 text-xs leading-5 text-slate-500">Submit its details for directory review. It cannot receive referrals until verified.</p></div><button type="button" className="btn-secondary shrink-0" onClick={()=>setShowRequest(v=>!v)}>{showRequest?"Close":"Request listing"}</button></div>
-    {requestNotice&&<p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-700">{requestNotice}</p>}
+    {requestNotice&&<div className="mt-3 rounded-lg bg-slate-50 p-3"><p className="text-xs leading-5 text-slate-700">{requestNotice}</p>{verificationRequestId&&verificationStatus!=="matched"&&<button type="button" className="mt-2 text-xs font-semibold text-brand-700 underline" disabled={verificationBusy} onClick={()=>runFacilityVerification(verificationRequestId)}>{verificationBusy?"Checking NHFR…":"Retry NHFR verification"}</button>}</div>}
     {showRequest&&<div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
      <label className="block"><span className="label">Facility name *</span><input className="field" required minLength={2} maxLength={180} value={requestForm.name} onChange={e=>setRequestForm({...requestForm,name:e.target.value})} placeholder="Registered facility name"/></label>
      <label className="block"><span className="label">Facility type *</span><select className="field" value={requestForm.type} onChange={e=>setRequestForm({...requestForm,type:e.target.value})}><option value="clinic">Clinic</option><option value="hospital">Hospital</option><option value="diagnostic_centre">Diagnostic centre</option><option value="specialist_centre">Specialist centre</option><option value="other">Other</option></select></label>
