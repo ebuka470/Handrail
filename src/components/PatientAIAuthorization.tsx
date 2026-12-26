@@ -8,7 +8,7 @@ export default function PatientAIAuthorization({ patientId, facilityId, canManag
   patientId: string;
   facilityId: string;
   canManage: boolean;
-  onNotice: (notice: Notice | null) => void;
+  onNotice: (notice: Notice) => void;
 }) {
   const [basis, setBasis] = useState("patient_consent");
   const [reference, setReference] = useState("");
