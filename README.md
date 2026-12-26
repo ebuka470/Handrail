@@ -15,10 +15,10 @@ Handrail turns paper-based or fragmented patient records into organised clinical
 5. A clinician reviews extracted fields and approves the current handoff version.
 6. AI can generate a draft handoff summary, documentation-quality findings and possible discrepancies for human review.
 7. The sender dispatches the handoff and creates an expiring QR locator plus a separate one-time PIN.
-8. The receiver scans the QR, enters the PIN, reviews the packet and optionally supplies their name, role and facility before acknowledging receipt. A receiver account is not required.
+8. The receiver scans the QR, verifies the sender-designated work email through a one-time magic link, enters the separate PIN, reviews the packet and optionally supplies their name, role and facility before acknowledging receipt. No facility profile, staff workspace or facility-membership onboarding is required.
 9. The sender sees access and acknowledgement events in the dashboard and notification centre.
 
-The QR contains only a high-entropy transfer locator. It does not contain patient data. The separate PIN is stored as a salted hash, is single-use, and is protected by failed-attempt limits. Access grants expire and can be revoked.
+The QR contains only a high-entropy transfer locator. It does not contain patient data. The sender-designated recipient email is stored on the transfer and shown in masked form in the preview. The receiver must verify control of that exact mailbox through a one-time magic link and then enter the separate PIN. The PIN is stored as a salted hash, is single-use, and is protected by failed-attempt limits. Access grants expire and can be revoked.
 
 ## MVP scope
 
@@ -34,7 +34,7 @@ The QR contains only a high-entropy transfer locator. It does not contain patien
 - Human review before AI-extracted information is applied to a handoff.
 - AI-generated handoff summary, missing-information checks and discrepancy detection.
 - QR + one-time PIN transfer with expiry, rate limits and revocation.
-- Guest receiving without account creation or facility workspace setup.
+- Low-friction receiving through one-time email-link verification plus a separate PIN; no facility profile, staff workspace or facility-membership onboarding.
 - Handoff access and acknowledgement tracking.
 - In-app staff notifications and audit events.
 - Row Level Security and role-based database permissions.
@@ -52,7 +52,7 @@ The QR contains only a high-entropy transfer locator. It does not contain patien
 ## Important security boundaries
 
 - A receiving user does not need a Handrail account, but the destination facility must be independently verified before a clinical referral can be created. This is a facility-level safeguard, not a receiving-user login step.
-- A QR locator and PIN establish possession of transfer credentials; they do **not** independently prove a receiver's identity, employment or professional licence.
+- The email link verifies control of the sender-designated mailbox and the PIN is a separate transfer factor. Together they do **not** independently prove a receiver's employment, role or professional licence.
 - Receiver name, role and facility details are optional and self-reported. They are recorded for the audit trail, not treated as verified credentials.
 - AI processing is blocked unless the sending facility has recorded governance approval and the patient has a valid, documented authorisation. This guard applies to extraction and handoff intelligence.
 - AI output is a documentation aid only. It must be checked against original records by an appropriately qualified clinician. It must not diagnose or recommend treatment.
