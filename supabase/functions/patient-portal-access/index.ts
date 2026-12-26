@@ -26,8 +26,12 @@ Deno.serve(async(req:Request)=>{
    return reply(403,{error:"The referral code or PIN is not valid."});
   }
   const [{data:patient},{data:handoffs}]=await Promise.all([
-   admin.from("patients").select("id,local_reference,given_name").eq("id",access.patient_id).single(),
-   admin.from("handoffs").select("id,status,current_version,created_at,dispatched_at,received_at,acknowledged_at,sender:facilities!handoffs_sender_facility_id_fkey(name),recipient:facilities!handoffs_recipient_facility_id_fkey(name)").eq("patient_id",access.patient_id).order("created_at",{ascending:false}).limit(20)
+   admin.from("patients").select("id,local_reference,given_name")
+    .eq("id",access.patient_id).eq("facility_id",access.facility_id).single(),
+   admin.from("handoffs").select("id,status,current_version,created_at,dispatched_at,received_at,acknowledged_at,sender:facilities!handoffs_sender_facility_id_fkey(name),recipient:facilities!handoffs_recipient_facility_id_fkey(name)")
+    .eq("patient_id",access.patient_id)
+    .or(`sender_facility_id.eq.${access.facility_id},recipient_facility_id.eq.${access.facility_id}`)
+    .order("created_at",{ascending:false}).limit(20)
   ]);
   if(!patient)return reply(404,{error:"Patient record is unavailable."});
   await admin.from("patient_portal_access").update({failed_attempts:0,locked_until:null,last_accessed_at:new Date().toISOString()}).eq("id",access.id);
