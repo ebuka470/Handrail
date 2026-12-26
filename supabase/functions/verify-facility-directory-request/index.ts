@@ -74,18 +74,99 @@ Deno.serve(async (req: Request) => {
   }
 
   const apiKey = Deno.env.get("NHFR_API_KEY");
-  if (!apiKey) {
+  const attempts = Number(request.verification_attempts ?? 0);
+  if (attempts >= 10) return json({ error: "Verification retry limit reached. Contact an administrator." }, 429);
+  await admin.from("facility_directory_requests").update({
+    registry_status: "checking", verification_attempts: attempts + 1, registry_error: null,
+  }).eq("id", requestId);
+
+  const publicFallback = async (reason: string) => {
+    const target = { name: request.facility_name, city: request.city, state: request.state };
+    const evidence: Record<string, unknown>[] = [];
+    const errors: string[] = [];
+
+    // HDX-hosted Nigeria facility CSV (CC BY 4.0; historical public dataset).
+    try {
+      const url = "https://data.humdata.org/dataset/3b4a119a-309c-4d3f-900f-18a1f6ca2dfa/resource/4658aa59-0554-4fac-8473-377da4b7a0e9/download/nigeriahealthfacilities.csv";
+      const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+      if (!response.ok) throw new Error(`HDX HTTP ${response.status}`);
+      const csv = await response.text();
+      if (csv.length > 15_000_000) throw new Error("HDX dataset exceeded the import size limit");
+      const lines = csv.split(/\r?\n/).filter(Boolean);
+      const parse = (line: string) => {
+        const cells: string[] = []; let cell = "", quoted = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"' && line[i + 1] === '"' && quoted) { cell += '"'; i++; }
+          else if (ch === '"') quoted = !quoted;
+          else if (ch === "," && !quoted) { cells.push(cell); cell = ""; }
+          else cell += ch;
+        }
+        cells.push(cell); return cells;
+      };
+      const headers = parse(lines[0]).map((h) => normalize(h).replaceAll(" ", "_"));
+      const rows = lines.slice(1).map((line) => {
+        const cells = parse(line); const row: Record<string, string> = {};
+        headers.forEach((h, i) => row[h] = cells[i] ?? "");
+        return row;
+      });
+      evidence.push(...matchPublicFacilities(rows, target, "HDX Nigeria Health Facilities (2020)")
+        .map((m) => ({ ...m, source_url: "https://data.humdata.org/dataset/nigeria-health-facilities" })));
+    } catch (error) { errors.push(error instanceof Error ? error.message : "HDX lookup failed"); }
+
+    // OpenStreetMap/Overpass discovery by exact facility name. This is discovery evidence only.
+    try {
+      const escaped = request.facility_name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").slice(0, 100);
+      const query = `[out:json][timeout:12];(node["name"~"${escaped}",i]["amenity"~"hospital|clinic|doctors|pharmacy|dentist|health_post"];way["name"~"${escaped}",i]["amenity"~"hospital|clinic|doctors|pharmacy|dentist|health_post"];relation["name"~"${escaped}",i]["amenity"~"hospital|clinic|doctors|pharmacy|dentist|health_post"];);out center tags;`;
+      const response = await fetch("https://overpass-api.de/api/interpreter", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
+        body: new URLSearchParams({ data: query }), signal: AbortSignal.timeout(14000),
+      });
+      if (!response.ok) throw new Error(`OpenStreetMap HTTP ${response.status}`);
+      const payload = await response.json();
+      const rows = (payload.elements ?? []).map((el: any) => ({
+        name: el.tags?.name, city: el.tags?.["addr:city"] ?? el.tags?.["addr:town"] ?? el.tags?.["addr:suburb"] ?? el.tags?.["addr:county"],
+        state: el.tags?.["addr:state"], amenity: el.tags?.amenity, healthcare: el.tags?.healthcare,
+        osm_id: `${el.type}/${el.id}`, source_url: `https://www.openstreetmap.org/${el.type}/${el.id}`,
+      }));
+      evidence.push(...matchPublicFacilities(rows, target, "OpenStreetMap").map((m) => ({ ...m, source_url: rows.find((r: any) => r.osm_id === m.source_id)?.source_url ?? m.source_url })));
+    } catch (error) { errors.push(error instanceof Error ? error.message : "OpenStreetMap lookup failed"); }
+
+    const unique = Array.from(new Map(evidence.map((item) => [`${item.source}:${item.source_id ?? item.name}`, item])).values())
+      .sort((a: any, b: any) => b.score - a.score).slice(0, 10);
+    const checkedAt = new Date().toISOString();
+    const status = unique.length ? "needs_review" : "registry_unavailable";
+    const publicEvidence = {
+      outcome: status, official_registry: "NHFR unavailable or no exact match",
+      fallback_reason: reason, checked_at: checkedAt,
+      candidates: unique, sources: [
+        { name: "HDX Nigeria Health Facilities", vintage: "2020", licence: "CC BY 4.0", role: "historical discovery only" },
+        { name: "OpenStreetMap", licence: "ODbL", role: "community-mapped discovery only" },
+        { name: "GRID3 Nigeria Health Facilities v4.0", url: "https://grid3.org/geospatial-data-nigeria", role: "published national dataset; awaiting a stable machine endpoint integration" },
+      ],
+      source_errors: errors,
+      note: "Public-data candidates are not regulatory verification. No facility has been marked verified. An authorized administrator must review evidence and independently confirm identity and operating status.",
+    };
     await admin.from("facility_directory_requests").update({
-      registry_status: "awaiting_credentials",
-      registry_error: "NHFR_API_KEY has not been configured.",
+      registry_status: status, registry_checked_at: checkedAt, registry_evidence: publicEvidence,
+      registry_error: unique.length ? "Public-data candidates found; administrator review required." : "No usable public-data candidate found. Request remains unverified.",
+      registry_match_score: unique.length ? (unique[0] as any).score : null,
     }).eq("id", requestId);
     await admin.from("audit_events").insert({
       actor_id: user.id, facility_id: request.requesting_facility_id,
-      event_type: "facility.nhfr_verification_waiting_for_credentials",
-      event_data: { request_id: requestId, source: "NHFR" },
+      event_type: unique.length ? "facility.public_registry_candidates_found" : "facility.public_registry_no_candidate",
+      event_data: { request_id: requestId, candidate_count: unique.length, sources: ["HDX", "OpenStreetMap"], official_registry_reason: reason },
     });
-    return json({ registry_status: "awaiting_credentials", message: "Request saved. NHFR credentials are not configured yet." }, 202);
-  }
+    return json({
+      registry_status: status, candidates: unique,
+      message: unique.length
+        ? "Public facility records found. They are discovery evidence only and require administrator review; no automatic verification was performed."
+        : "NHFR is unavailable and no public-data match was found. The request remains unverified.",
+    }, 202);
+  };
+
+  if (!apiKey) return await publicFallback("NHFR_API_KEY is not configured");
+
 
   const attempts = Number(request.verification_attempts ?? 0);
   if (attempts >= 10) return json({ error: "Verification retry limit reached. Contact an administrator." }, 429);
@@ -104,45 +185,21 @@ Deno.serve(async (req: Request) => {
       headers: { "X-API-Key": apiKey, "Accept": "application/json" },
       signal: AbortSignal.timeout(15000),
     });
-    if (!response.ok) {
-      const status = response.status;
-      await admin.from("facility_directory_requests").update({
-        registry_status: "registry_unavailable",
-        registry_checked_at: new Date().toISOString(),
-        registry_error: `NHFR returned HTTP ${status}`,
-      }).eq("id", requestId);
-      await admin.from("audit_events").insert({
-        actor_id: user.id, facility_id: request.requesting_facility_id,
-        event_type: "facility.nhfr_verification_unavailable",
-        event_data: { request_id: requestId, http_status: status },
-      });
-      return json({ registry_status: "registry_unavailable", message: "NHFR could not be reached. The request remains unverified." }, 202);
-    }
+    if (!response.ok) return await publicFallback(`NHFR returned HTTP ${response.status}`);
     payload = await response.json();
   } catch {
-    await admin.from("facility_directory_requests").update({
-      registry_status: "registry_unavailable",
-      registry_checked_at: new Date().toISOString(),
-      registry_error: "NHFR request failed or timed out.",
-    }).eq("id", requestId);
-    return json({ registry_status: "registry_unavailable", message: "NHFR could not be reached. The request remains unverified." }, 202);
+    return await publicFallback("NHFR request failed or timed out");
   }
 
   const { rows, paginated } = unwrapFacilities(payload);
-  if (!rows.length) {
-    await admin.from("facility_directory_requests").update({
-      registry_status: "registry_unavailable",
-      registry_checked_at: new Date().toISOString(),
-      registry_error: "NHFR response did not contain a recognized facilities list.",
-    }).eq("id", requestId);
-    return json({ registry_status: "registry_unavailable", message: "NHFR response format needs adapter confirmation." }, 202);
-  }
+  if (!rows.length) return await publicFallback("NHFR response did not contain a recognized facilities list");
 
   const matches = matchRegistryFacilities(rows, {
     name: request.facility_name, city: request.city, state: request.state,
   });
 
   const checkedAt = new Date().toISOString();
+  if (matches.length === 0) return await publicFallback("NHFR returned no exact name, locality and state match");
   if (paginated || matches.length !== 1 || !matches[0].id || !matches[0].active || matches[0].inactive) {
     const status = matches.length === 0 ? "no_match" : "needs_review";
     const evidence = matches.slice(0, 5).map((m) => ({
@@ -150,16 +207,11 @@ Deno.serve(async (req: Request) => {
       active: m.active, inactive: m.inactive,
     }));
     await admin.from("facility_directory_requests").update({
-      registry_status: status, registry_checked_at: checkedAt,
-      registry_evidence: { source: "NHFR", endpoint, checked_at: checkedAt, candidates: evidence, paginated },
-      registry_error: status === "no_match" ? "No exact name, locality and state match was returned." : "Registry match is ambiguous, incomplete, or lacks an explicit active status.",
+      registry_status: status, registry_checked_at: new Date().toISOString(),
+      registry_evidence: { source: "NHFR", endpoint, candidates: evidence, paginated },
+      registry_error: "Registry match is ambiguous, incomplete, or lacks an explicit active status.",
     }).eq("id", requestId);
-    await admin.from("audit_events").insert({
-      actor_id: user.id, facility_id: request.requesting_facility_id,
-      event_type: "facility.nhfr_verification_needs_review",
-      event_data: { request_id: requestId, registry_status: status, candidate_count: matches.length, paginated },
-    });
-    return json({ registry_status: status, message: "No facility was verified automatically. The request needs review." }, 202);
+    return await publicFallback("NHFR returned ambiguous or incomplete match evidence");
   }
 
   const match = matches[0];
