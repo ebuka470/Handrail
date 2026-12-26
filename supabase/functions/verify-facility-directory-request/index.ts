@@ -132,7 +132,8 @@ Deno.serve(async (req: Request) => {
         cells.push(cell); return cells;
       };
       const headers = parse(lines[0]).map((h) => normalize(h).replaceAll(" ", "_"));
-      sourcesSucceeded++;\n      const rows = lines.slice(1).map((line) => {
+      sourcesSucceeded++;
+      const rows = lines.slice(1).map((line) => {
         const cells = parse(line); const row: Record<string, string> = {};
         headers.forEach((h, i) => row[h] = cells[i] ?? "");
         return row;
@@ -151,7 +152,8 @@ Deno.serve(async (req: Request) => {
       });
       if (!response.ok) throw new Error(`OpenStreetMap HTTP ${response.status}`);
       const payload = await response.json();
-      sourcesSucceeded++;\n      const rows = (payload.elements ?? []).map((el: any) => ({
+      sourcesSucceeded++;
+      const rows = (payload.elements ?? []).map((el: any) => ({
         name: el.tags?.name, city: el.tags?.["addr:city"] ?? el.tags?.["addr:town"] ?? el.tags?.["addr:suburb"] ?? el.tags?.["addr:county"],
         state: el.tags?.["addr:state"], amenity: el.tags?.amenity, healthcare: el.tags?.healthcare,
         osm_id: `${el.type}/${el.id}`, source_url: `https://www.openstreetmap.org/${el.type}/${el.id}`,
