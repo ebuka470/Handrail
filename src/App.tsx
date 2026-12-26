@@ -8,7 +8,7 @@ import {
   Activity, AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Camera, Check, CheckCircle2, Download,
   ChevronDown, ChevronRight, Clock3, Cloud, FilePlus2, FileText,
   Filter, Home, Inbox, KeyRound, LockKeyhole, MessageCircle,
-  MoreHorizontal, Plus, QrCode, Search, Send, Settings, ShieldCheck, Smartphone, Upload,
+  MoreHorizontal, Plus, QrCode, Search, Send, Settings, ShieldCheck, Upload,
   Users, WifiOff, X
 } from "lucide-react";
 
@@ -59,6 +59,7 @@ function App(){
   const handleConfigureAI=async()=>{if(!workspace||!aiApprovalReference.trim())return;setActionBusy(true);try{await configureFacilityAI({facilityId:workspace.facilityId,enabled:true,approvalReference:aiApprovalReference.trim()});setNotice("External AI processing enabled. Patient-specific documented authorization is still required.")}catch(e){setNotice(e instanceof Error?e.message:"Could not update AI governance.")}finally{setActionBusy(false)}};
   const stopQrScanner=()=>{scannerControlsRef.current?.stop?.();scannerControlsRef.current=null;const stream=videoRef.current?.srcObject as MediaStream|null;stream?.getTracks().forEach(t=>t.stop());if(videoRef.current)videoRef.current.srcObject=null;setScannerActive(false)};
   const startQrScanner=async()=>{setScannerError("");if(!navigator.mediaDevices?.getUserMedia){setScannerError("Camera access is unavailable in this browser. Enter the transfer locator manually.");return}try{setScannerActive(true);await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));if(!videoRef.current)throw new Error("Camera preview is not ready.");const reader=new BrowserQRCodeReader();scannerControlsRef.current=await reader.decodeFromVideoDevice(undefined,videoRef.current,(result)=>{if(result){setTransferLocator(result.getText());stopQrScanner();setNotice("QR locator scanned. Preview it before entering the separate passcode.")}})}catch(e){stopQrScanner();setScannerError(e instanceof Error?e.message:"Camera access was denied or unavailable.")}};
+  useEffect(()=>{if(page!=="receive"&&scannerActive)stopQrScanner()},[page,scannerActive]);
   const handleDownloadDocument=async(path:string,name:string)=>{try{const blob=await downloadHandoffDocument(path);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}catch(e){setNotice(e instanceof Error?e.message:"Could not download this document.")}};
 
   const handleAcknowledge=async()=>{if(!workspace||!currentHandoff||!currentVersion)return;setActionBusy(true);const eventId=crypto.randomUUID();try{if(!online){await recordReceipt({id:eventId,handoffId:currentHandoff.id,versionId:currentVersion.id,versionNumber:currentHandoff.current_version,facilityId:workspace.facilityId,createdAt:new Date().toISOString()});setNotice("Receipt saved on this device. It is pending server synchronization.")}else{await acknowledgeReceipt({handoffId:currentHandoff.id,versionNumber:currentHandoff.current_version,clientEventId:eventId});await refreshData(workspace);setNotice("Receipt acknowledged for this exact version. Clinical responsibility is not transferred.")}}catch(e){setNotice(e instanceof Error?e.message:"Receipt could not be recorded.")}finally{setActionBusy(false)}};
