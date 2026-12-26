@@ -11,6 +11,7 @@ export type Workspace = {
 
 export type HandoffRecord = {
   id: string;
+  patient_id: string;
   status: string;
   current_version: number;
   created_at: string;
@@ -94,7 +95,7 @@ export async function getPatients(facilityId: string) {
 
 export async function getHandoffs(facilityId: string): Promise<HandoffRecord[]> {
   const { data, error } = await client().from("handoffs")
-    .select(`id,status,current_version,created_at,dispatched_at,sender_facility_id,recipient_facility_id,
+    .select(`id,patient_id,status,current_version,created_at,dispatched_at,sender_facility_id,recipient_facility_id,
       sender:facilities!handoffs_sender_facility_id_fkey(name),
       recipient:facilities!handoffs_recipient_facility_id_fkey(name),
       patient:patients!handoffs_patient_id_fkey(local_reference),
