@@ -13,3 +13,6 @@ additional_redirect_urls = ["http://localhost:5173"]
 
 [functions.acknowledge-receipt]
 verify_jwt = true
+
+[functions.patient-portal-access]
+verify_jwt = false
