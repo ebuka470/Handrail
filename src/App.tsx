@@ -200,7 +200,7 @@ function App(){
         {pathId&&!currentHandoff?<div className="panel p-8 text-center"><p className="font-semibold">Handoff not found in this facility.</p><button className="btn-secondary mt-4" onClick={()=>navigate("/handoffs")}>Back to handoffs</button></div>:null}
       </main>
       <nav className="mobile-nav fixed bottom-0 left-0 right-0 z-30 justify-around border-t border-slate-200 bg-white px-2 pb-[max(10px,env(safe-area-inset-bottom))] pt-2">
-        {([["/","Home",LayoutDashboard],["/handoffs","Handoffs",ArrowLeftRight],["/receive","Scan",QrCode],["/handoff history","handoff history",CalendarCheck]] as const).map(([to,label,Icon])=>{const on=to==="/"?location.pathname==="/":to==="/handoffs"?/^\/(handoffs|sent|received)/.test(location.pathname):location.pathname===to;return <Link key={to} to={to} className={`flex flex-col items-center gap-1 text-[11px] font-semibold ${on?"text-brand-600":"text-slate-500"}`}><span className={`rounded-full px-5 py-1 ${on?"bg-brand-100":""}`}><Icon size={19}/></span>{label}</Link>})}
+        {([["/","Home",LayoutDashboard],["/handoffs","Handoffs",ArrowLeftRight],["/receive","Scan",QrCode],["/handoff history","handoff history",]] as const).map(([to,label,Icon])=>{const on=to==="/"?location.pathname==="/":to==="/handoffs"?/^\/(handoffs|sent|received)/.test(location.pathname):location.pathname===to;return <Link key={to} to={to} className={`flex flex-col items-center gap-1 text-[11px] font-semibold ${on?"text-brand-600":"text-slate-500"}`}><span className={`rounded-full px-5 py-1 ${on?"bg-brand-100":""}`}><Icon size={19}/></span>{label}</Link>})}
       </nav>
     </div>
   </div>;
