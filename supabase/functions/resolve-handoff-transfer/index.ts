@@ -186,7 +186,7 @@ Deno.serve(async (req: Request) => {
         return response(200, {
           status: "already_acknowledged",
           acknowledged_at: existingReceipt.acknowledged_at,
-          assurance: "Verified sender-designated email + separate one-time PIN",
+          assurance: "Separate one-time PIN",
         });
       }
 
@@ -207,7 +207,7 @@ Deno.serve(async (req: Request) => {
       return response(200, {
         status: "acknowledged",
         acknowledged_at: acknowledgedAt,
-        assurance: "Verified sender-designated email + separate one-time PIN",
+        assurance: "Separate one-time PIN",
       });
     }
 
@@ -218,9 +218,6 @@ Deno.serve(async (req: Request) => {
       if (Date.now() > Date.parse(transfer.grant_expires_at)) return response(410, { error: "This access grant has expired. Ask the sender to create a new transfer." });
       const grant = typeof body.grant_token === "string" ? body.grant_token : "";
       if (!grant || !equalConstantTime(await sha256(grant), transfer.grant_hash)) return response(403, { error: "The access grant is invalid." });
-      if (transfer.authorized_user_id && transfer.authorized_user_id !== userId) {
-        return response(403, { error: "This access grant belongs to a different signed-in receiver." });
-      }
 
       const { data: handoff, error: handoffError } = await admin.from("handoffs")
         .select("id,status,current_version,patient_id,sender_facility_id,recipient_facility_id")
@@ -279,7 +276,7 @@ Deno.serve(async (req: Request) => {
           urgency: version.urgency,
         },
         documents: files,
-        assurance: "Verified sender-designated email + separate one-time PIN",
+        assurance: "Separate one-time PIN",
         access_expires_at: transfer.grant_expires_at,
       });
     }
