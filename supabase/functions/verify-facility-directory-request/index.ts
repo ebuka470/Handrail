@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
   const publicFallback = async (reason: string) => {
     const target = { name: request.facility_name, city: request.city, state: request.state };
     const evidence: Record<string, unknown>[] = [];
-    const errors: string[] = [];
+    const errors: string[] = [];\n    let sourcesSucceeded = 0;
 
     // GRID3 Nigeria public ArcGIS Feature Service (v2.0; 2024). Search by facility name.
     try {
@@ -131,7 +131,7 @@ Deno.serve(async (req: Request) => {
         cells.push(cell); return cells;
       };
       const headers = parse(lines[0]).map((h) => normalize(h).replaceAll(" ", "_"));
-      const rows = lines.slice(1).map((line) => {
+      sourcesSucceeded++;\n      const rows = lines.slice(1).map((line) => {
         const cells = parse(line); const row: Record<string, string> = {};
         headers.forEach((h, i) => row[h] = cells[i] ?? "");
         return row;
@@ -150,7 +150,7 @@ Deno.serve(async (req: Request) => {
       });
       if (!response.ok) throw new Error(`OpenStreetMap HTTP ${response.status}`);
       const payload = await response.json();
-      const rows = (payload.elements ?? []).map((el: any) => ({
+      sourcesSucceeded++;\n      const rows = (payload.elements ?? []).map((el: any) => ({
         name: el.tags?.name, city: el.tags?.["addr:city"] ?? el.tags?.["addr:town"] ?? el.tags?.["addr:suburb"] ?? el.tags?.["addr:county"],
         state: el.tags?.["addr:state"], amenity: el.tags?.amenity, healthcare: el.tags?.healthcare,
         osm_id: `${el.type}/${el.id}`, source_url: `https://www.openstreetmap.org/${el.type}/${el.id}`,
@@ -161,7 +161,7 @@ Deno.serve(async (req: Request) => {
     const unique = Array.from(new Map(evidence.map((item) => [`${item.source}:${item.source_id ?? item.name}`, item])).values())
       .sort((a: any, b: any) => b.score - a.score).slice(0, 10);
     const checkedAt = new Date().toISOString();
-    const status = unique.length ? "needs_review" : "registry_unavailable";
+    const status = unique.length ? "needs_review" : sourcesSucceeded > 0 ? "no_match" : "registry_unavailable";
     const publicEvidence = {
       outcome: status, official_registry: "NHFR unavailable or no exact match",
       fallback_reason: reason, checked_at: checkedAt,
@@ -180,14 +180,14 @@ Deno.serve(async (req: Request) => {
     }).eq("id", requestId);
     await admin.from("audit_events").insert({
       actor_id: user.id, facility_id: request.requesting_facility_id,
-      event_type: unique.length ? "facility.public_registry_candidates_found" : "facility.public_registry_no_candidate",
+      event_type: unique.length ? "facility.public_registry_candidates_found" : sourcesSucceeded > 0 ? "facility.public_registry_no_candidate" : "facility.public_registry_sources_unavailable",
       event_data: { request_id: requestId, candidate_count: unique.length, sources: ["GRID3", "HDX", "OpenStreetMap"], official_registry_reason: reason },
     });
     return json({
       registry_status: status, candidates: unique,
       message: unique.length
         ? "Public facility records found. They are discovery evidence only and require administrator review; no automatic verification was performed."
-        : "NHFR is unavailable and no public-data match was found. The request remains unverified.",
+        : sourcesSucceeded > 0 ? "No facility candidate was found in the public datasets. The request remains unverified." : "NHFR and public datasets are unavailable. The request remains unverified.",
     }, 202);
   };
 
