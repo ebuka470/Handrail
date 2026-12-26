@@ -1,0 +1,1 @@
+revoke all on function public.request_facility_directory_listing(uuid, text, text, text, text, text, text, text) from public, anon, authenticated;
