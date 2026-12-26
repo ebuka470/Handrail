@@ -25,3 +25,12 @@ Deno.test("returns ambiguity rather than choosing between duplicate exact record
   ], { name: "Example General Hospital", city: "Warri", state: "Delta" });
   assertEquals(matches.length, 2);
 });
+
+Deno.test("matches a second independent facility without cross-matching", () => {
+  const matches = matchRegistryFacilities([
+    { hfr_id: "HFR-010", facility_name: "Example General Hospital", lga: "Warri", state_name: "Delta", status: "Active" },
+    { hfr_id: "HFR-011", facility_name: "Riverside Medical Clinic", lga: "Udu", state_name: "Delta", status: "Active" },
+  ], { name: "Riverside Medical Clinic", city: "Udu", state: "Delta" });
+  assertEquals(matches.length, 1);
+  assertEquals(matches[0].id, "HFR-011");
+});
