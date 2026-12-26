@@ -15,11 +15,6 @@ async function sha256(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(value));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
-function maskEmail(value: string | null | undefined) {
-  if (!value || !value.includes("@")) return "not available";
-  const [local, domain] = value.split("@");
-  return (local.length < 2 ? local[0] : local[0] + "***" + local.slice(-1)) + "@" + domain;
-}
 function equalConstantTime(a: string, b: string) {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -38,21 +33,8 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return response(405, { error: "Method not allowed." });
 
   const url = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !anonKey || !serviceKey) return response(503, { error: "Transfer service is not configured." });
-  const authorization = req.headers.get("Authorization");
-  const userClient = authorization ? createClient(url, anonKey, {
-    global: { headers: { Authorization: authorization } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  }) : null;
-  let userId: string | null = null;
-  let userEmail: string | null = null;
-  if (userClient) {
-    const { data } = await userClient.auth.getUser();
-    userId = data.user?.id ?? null;
-    userEmail = data.user?.email?.trim().toLowerCase() ?? null;
-  }
+  if (!url || !serviceKey) return response(503, { error: "Transfer service is not configured." });
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   try {
@@ -63,7 +45,7 @@ Deno.serve(async (req: Request) => {
 
     const locatorHash = await sha256(locator);
     const { data: transfer, error: transferError } = await admin.from("handoff_transfers")
-      .select("id,handoff_id,handoff_version_id,sender_facility_id,recipient_facility_id,locator_hash,secret_hash,secret_salt,grant_hash,grant_expires_at,guest_access_enabled,recipient_email,status,failed_attempts,locked_until,expires_at,authorized_user_id")
+      .select("id,handoff_id,handoff_version_id,sender_facility_id,recipient_facility_id,locator_hash,secret_hash,secret_salt,grant_hash,grant_expires_at,guest_access_enabled,status,failed_attempts,locked_until,expires_at,authorized_user_id")
       .eq("locator_hash", locatorHash).maybeSingle();
     if (transferError || !transfer) return response(404, { error: "This transfer link is invalid or unavailable." });
 
@@ -89,16 +71,10 @@ Deno.serve(async (req: Request) => {
         urgency: version?.urgency ?? "Not specified",
         supporting_documents: documentCount ?? 0,
         expires_at: transfer.expires_at,
-        recipient_email_hint: maskEmail(transfer.recipient_email),
-        identity_assurance: "The sender-designated email must be verified through a secure link, followed by the separate one-time PIN.",
       });
     }
 
     if (action === "unlock") {
-      if (!userId || !userEmail) return response(401, { error: "Verify the sender-designated work email using the secure link before entering the PIN." });
-      if (!transfer.recipient_email || userEmail !== String(transfer.recipient_email).trim().toLowerCase()) {
-        return response(403, { error: "This signed-in email does not match the intended recipient. Use the email designated by the sender." });
-      }
       if (transfer.status !== "created" || !transfer.secret_hash || !transfer.secret_salt) {
         return response(409, { error: "This transfer has already been unlocked or is no longer available." });
       }
@@ -120,7 +96,7 @@ Deno.serve(async (req: Request) => {
         secret_salt: null,
         grant_hash: await sha256(grant),
         grant_expires_at: grantExpiresAt,
-        authorized_user_id: userId,
+        authorized_user_id: null,
         authorized_at: new Date().toISOString(),
         failed_attempts: 0,
         locked_until: null,
@@ -132,23 +108,19 @@ Deno.serve(async (req: Request) => {
       await admin.from("audit_events").insert({
         facility_id: transfer.recipient_facility_id,
         handoff_id: transfer.handoff_id,
-        actor_id: userId,
+        actor_id: null,
         event_type: "handoff.transfer_authorized",
-        event_data: { transfer_id: transfer.id, assurance: "verified_recipient_email_plus_pin", version_id: transfer.handoff_version_id },
+        event_data: { transfer_id: transfer.id, assurance: "guest_passcode", version_id: transfer.handoff_version_id },
       });
       return response(200, {
         status: "authorized",
         grant_token: grant,
         expires_at: grantExpiresAt,
-        assurance: "Verified sender-designated email + separate one-time PIN",
+        assurance: "Separate one-time PIN",
       });
     }
 
     if (action === "acknowledge") {
-      if (!userId || userId !== transfer.authorized_user_id || !userEmail ||
-          userEmail !== String(transfer.recipient_email ?? "").trim().toLowerCase()) {
-        return response(403, { error: "Only the verified intended recipient can acknowledge this handoff." });
-      }
       if (transfer.status !== "authorized" || !transfer.grant_hash || !transfer.grant_expires_at) {
         return response(403, { error: "Verify this transfer before acknowledging receipt." });
       }
@@ -160,7 +132,7 @@ Deno.serve(async (req: Request) => {
         return response(403, { error: "The access grant is invalid." });
       }
 
-      const assuranceLevel = "verified_email_plus_passcode";
+      const assuranceLevel = "guest_passcode";
 
       const { data: handoff } = await admin.from("handoffs")
         .select("id,status,current_version,received_at,acknowledged_at")
@@ -197,7 +169,7 @@ Deno.serve(async (req: Request) => {
         handoff_id: transfer.handoff_id,
         handoff_version_id: transfer.handoff_version_id,
         facility_id: transfer.recipient_facility_id,
-        acknowledged_by: transfer.authorized_user_id,
+        acknowledged_by: null,
         transfer_id: transfer.id,
         assurance_level: assuranceLevel,
         note: null,
@@ -228,7 +200,7 @@ Deno.serve(async (req: Request) => {
       await admin.from("audit_events").insert({
         facility_id: transfer.recipient_facility_id,
         handoff_id: transfer.handoff_id,
-        actor_id: transfer.authorized_user_id,
+        actor_id: null,
         event_type: "handoff.transfer_acknowledged",
         event_data: { transfer_id: transfer.id, version: version.version_number, assurance: assuranceLevel, receiver_name: receiverName || null, receiver_role: receiverRole || null, receiver_facility_name: receiverFacility || null },
       });
@@ -240,10 +212,6 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "full") {
-      if (!userId || userId !== transfer.authorized_user_id || !userEmail ||
-          userEmail !== String(transfer.recipient_email ?? "").trim().toLowerCase()) {
-        return response(403, { error: "Only the verified intended recipient can open this handoff." });
-      }
       if (transfer.status !== "authorized" || !transfer.grant_hash || !transfer.grant_expires_at) {
         return response(403, { error: "Complete passcode verification before requesting the full handoff." });
       }
@@ -281,9 +249,9 @@ Deno.serve(async (req: Request) => {
       await admin.from("audit_events").insert({
         facility_id: transfer.recipient_facility_id,
         handoff_id: transfer.handoff_id,
-        actor_id: transfer.authorized_user_id,
+        actor_id: null,
         event_type: "handoff.transfer_accessed",
-        event_data: { transfer_id: transfer.id, version: version.version_number, assurance: "verified_recipient_email_plus_pin" },
+        event_data: { transfer_id: transfer.id, version: version.version_number, assurance: "guest_passcode" },
       });
       const { data: latestTransfer } = await admin.from("handoff_transfers")
         .select("status,grant_hash,grant_expires_at")
