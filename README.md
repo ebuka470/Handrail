@@ -51,7 +51,7 @@ The QR contains only a high-entropy transfer locator. It does not contain patien
 
 ## Important security boundaries
 
-- A receiving user does not need a Handrail account, but the destination facility must be independently verified before a clinical referral can be created. This is a facility-level safeguard, not a receiving-user login step.
+- A receiving user does not need a pre-existing Handrail account, facility profile, staff workspace or facility-membership onboarding. The one-time magic-link flow creates a minimal Supabase Auth identity so the verified mailbox can be bound to the transfer. The destination facility must still be independently verified before a referral can be created.
 - The email link verifies control of the sender-designated mailbox and the PIN is a separate transfer factor. Together they do **not** independently prove a receiver's employment, role or professional licence.
 - Receiver name, role and facility details are optional and self-reported. They are recorded for the audit trail, not treated as verified credentials.
 - AI processing is blocked unless the sending facility has recorded governance approval and the patient has a valid, documented authorisation. This guard applies to extraction and handoff intelligence.
@@ -102,6 +102,19 @@ Configure these Edge Function secrets in Supabase:
 For the synthetic-data demo only, a facility owner/admin can enable external AI processing using a clearly labelled demo reference such as `SYNTHETIC_DEMO_ONLY`. The sender must also record a synthetic patient authorisation reference before extraction or handoff analysis. These demo references are not valid approval or consent for real patient information.
 
 Never put a Supabase service-role key or Gemini API key in Vite variables or browser code.
+
+## Receiving email setup
+
+The receiver flow sends a Supabase Auth magic link to the exact email designated by the sender. Configure these redirect URLs in **Supabase Dashboard → Authentication → URL Configuration**:
+
+- Site URL: `https://handrail-sepia.vercel.app`
+- Production receive route: `https://handrail-sepia.vercel.app/receive**`
+- Vercel preview receive routes: `https://*-ebuka-chukwukas-projects.vercel.app/receive**`
+- Local development: `http://localhost:5173/receive**`
+
+Supabase Auth only redirects to allow-listed URLs. If the receive route is not allow-listed, the magic link can return to the fallback Site URL without the transfer locator.
+
+**Email delivery:** Supabase's default SMTP only sends to pre-authorised addresses belonging to the project's organisation team. To send magic links to external receiving facilities, configure a custom SMTP provider in **Authentication → SMTP Settings**. Until then, test only with an authorised team email address. Do not disable email confirmation to bypass this requirement.
 
 ## Database and deployment
 
