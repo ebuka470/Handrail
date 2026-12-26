@@ -255,3 +255,23 @@ button,input,textarea,select{font:inherit}
  .reference-handoffs .page-heading p{font-size:10px!important}
  .reference-handoff-card{padding:13px!important}
 }
+
+
+.mobile-create-title{display:none}
+@media(max-width:760px){
+ .topbar-create .mobile-brand{display:none!important}
+ .topbar-create .breadcrumbs{display:none!important}
+ .topbar-create .mobile-create-title{display:flex;align-items:center;gap:11px;min-width:0;flex:1}
+ .mobile-create-title>button{display:grid;place-items:center;border:0;background:transparent;color:#263449;padding:4px}
+ .mobile-create-title>b{font-size:15px;white-space:nowrap}
+ .mobile-create-title>span{margin-left:auto;display:flex;align-items:center;gap:5px;color:#617184;font-size:9px;white-space:nowrap}
+ .mobile-create-title i{width:7px;height:7px;border-radius:50%;background:#269b78}
+ .wizard-page-heading{display:none!important}
+ .wizard-page .page-content{padding-top:12px!important}
+ .wizard-card-head{display:flex!important;align-items:flex-start}
+ .wizard-card-head .eyebrow{font-size:9px!important}
+ .wizard-card-head h2{font-size:16px!important}
+ .wizard-card-head p{display:none}
+ .step-rail{margin-bottom:0!important}
+ .wizard-footer{border-top:1px solid #edf0f4}
+}
