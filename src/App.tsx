@@ -352,8 +352,8 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
   setDestinations(matches.filter(f=>f.verification_status==="verified"));
   setUnverifiedCount(matches.filter(f=>f.verification_status!=="verified").length);
  }
- async function requestUnlistedFacility(e:FormEvent){
-  e.preventDefault();
+ async function requestUnlistedFacility(){
+  if([requestForm.name,requestForm.city,requestForm.state].some(value=>value.trim().length<2)){setRequestNotice("Enter the facility name, city and state.");return}
   if(!supabase)return;
   setRequestBusy(true);setRequestNotice("");
   const {data,error}=await supabase.rpc("request_facility_directory_listing",{
@@ -386,15 +386,15 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
    <div className="rounded-xl border border-slate-200 p-3">
     <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-bold">Facility not listed?</p><p className="mt-1 text-xs leading-5 text-slate-500">Submit its details for directory review. It cannot receive referrals until verified.</p></div><button type="button" className="btn-secondary shrink-0" onClick={()=>setShowRequest(v=>!v)}>{showRequest?"Close":"Request listing"}</button></div>
     {requestNotice&&<p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-700">{requestNotice}</p>}
-    {showRequest&&<form onSubmit={requestUnlistedFacility} className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+    {showRequest&&<div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
      <label className="block"><span className="label">Facility name *</span><input className="field" required minLength={2} maxLength={180} value={requestForm.name} onChange={e=>setRequestForm({...requestForm,name:e.target.value})} placeholder="Registered facility name"/></label>
      <label className="block"><span className="label">Facility type *</span><select className="field" value={requestForm.type} onChange={e=>setRequestForm({...requestForm,type:e.target.value})}><option value="clinic">Clinic</option><option value="hospital">Hospital</option><option value="diagnostic_centre">Diagnostic centre</option><option value="specialist_centre">Specialist centre</option><option value="other">Other</option></select></label>
      <div className="grid grid-cols-2 gap-2"><label><span className="label">City *</span><input className="field" required minLength={2} value={requestForm.city} onChange={e=>setRequestForm({...requestForm,city:e.target.value})}/></label><label><span className="label">State / region *</span><input className="field" required minLength={2} value={requestForm.state} onChange={e=>setRequestForm({...requestForm,state:e.target.value})}/></label></div>
      <label className="block"><span className="label">Street address</span><input className="field" value={requestForm.address} onChange={e=>setRequestForm({...requestForm,address:e.target.value})}/></label>
      <label className="block"><span className="label">Facility phone</span><input className="field" value={requestForm.phone} onChange={e=>setRequestForm({...requestForm,phone:e.target.value})}/></label>
      <label className="block"><span className="label">Additional verification information</span><textarea className="field min-h-[64px]" maxLength={1000} value={requestForm.notes} onChange={e=>setRequestForm({...requestForm,notes:e.target.value})} placeholder="Optional details to help verify the facility"/></label>
-     <button className="btn-primary w-full" disabled={requestBusy}>{requestBusy?"Submitting request…":"Submit for directory review"}</button>
-    </form>}
+     <button type="button" onClick={requestUnlistedFacility} className="btn-primary w-full" disabled={requestBusy}>{requestBusy?"Submitting request…":"Submit for directory review"}</button>
+    </div>}
    </div>
   </>:<>
    {patient&&<div className="panel p-4 text-sm">Patient: <b>{patient.given_name} {patient.family_name}</b><span className="block text-xs text-slate-500">DOB: {patient.date_of_birth??"not recorded"} · ID: {patient.local_reference??"none"}</span></div>}
