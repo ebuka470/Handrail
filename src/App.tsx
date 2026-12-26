@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity, AlertTriangle, ArrowLeft, ArrowRight, Bell, Check, CheckCircle2,
   ChevronDown, ChevronRight, Clock3, Cloud, FilePlus2, FileText,
@@ -31,7 +31,8 @@ function App(){
   const [query,setQuery]=useState("");
   const [notice,setNotice]=useState("");
   const [draft,setDraft]=useState({patient:"",destination:"",reason:"",summary:"",allergies:"",medications:"",urgency:"Routine"});
-  const online=navigator.onLine;
+  const [online,setOnline]=useState(navigator.onLine);
+  useEffect(()=>{const on=()=>setOnline(true);const off=()=>setOnline(false);window.addEventListener("online",on);window.addEventListener("offline",off);return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off)}},[]);
   const rows=useMemo(()=>demoRows.filter(r=>(filter==="All"||r.direction===filter)&&(`${r.id} ${r.patient} ${r.destination}`.toLowerCase().includes(query.toLowerCase()))),[filter,query]);
   const go=(p:Page)=>{setPage(p);setNotice("");};
   const save=()=>setNotice("Draft saved on this device. Connect an authorized facility account to synchronize it.");
