@@ -33,9 +33,10 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return response(405, { error: "Method not allowed." });
 
   const url = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const authorization = req.headers.get("Authorization");
-  if (!url || !serviceKey) return response(503, { error: "Transfer service is not configured." });
+  if (!url || !anonKey || !serviceKey) return response(503, { error: "Transfer service is not configured." });
   if (!authorization) return response(401, { error: "Sign in to create a transfer." });
 
   const userClient = createClient(url, anonKey, {
@@ -107,7 +108,7 @@ Deno.serve(async (req: Request) => {
       passcode,
       expires_at: expiresAt,
       guest_access_enabled: guestAccessEnabled,
-      recipient_access: "verified_sender_designated_email_plus_pin",
+      recipient_access: "one_time_pin_only",
     });
   } catch {
     return response(500, { error: "Could not create the transfer. Try again." });
