@@ -83,7 +83,8 @@ Deno.serve(async (req: Request) => {
   const publicFallback = async (reason: string) => {
     const target = { name: request.facility_name, city: request.city, state: request.state };
     const evidence: Record<string, unknown>[] = [];
-    const errors: string[] = [];\n    let sourcesSucceeded = 0;
+    const errors: string[] = [];
+    let sourcesSucceeded = 0;
 
     // GRID3 Nigeria public ArcGIS Feature Service (v2.0; 2024). Search by facility name.
     try {
