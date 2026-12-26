@@ -366,11 +366,13 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
   const messages:Record<string,string>={
    awaiting_credentials:"Request saved. NHFR API access is pending; the facility remains unavailable for referrals. Retry the check after the NHFR key is configured.",
    matched:"NHFR matched this facility. Its directory entry has been created; receiving staff must still be authorized in Handrail before accessing referrals.",
-   needs_review:"NHFR returned an ambiguous or incomplete result. The facility remains unavailable until reviewed.",
-   no_match:"No exact NHFR match was found. The facility remains unavailable until its details are checked.",
-   registry_unavailable:"NHFR is temporarily unavailable or returned an unsupported response. The request is saved and can be retried."
+   needs_review:"Public facility records were found or the official registry result needs review. This is discovery evidence, not proof of licensing or current operation. The facility remains unavailable for referrals until an authorized administrator reviews it.",
+   no_match:"No exact NHFR match or public-data candidate was found. The request remains saved and unverified.",
+   registry_unavailable:"NHFR and the public fallback sources could not be reached. The request is saved and can be retried."
   };
-  setRequestNotice(messages[status]??"Request saved. Verification is pending; the facility remains unavailable for referrals.");
+  const candidates=Array.isArray(data?.candidates)?data.candidates:[];
+  const candidateSummary=candidates.slice(0,5).map((item:any)=>`${item.name??"Unnamed facility"} — ${item.city??"locality unknown"}, ${item.state??"state unknown"} (${item.source??"public source"}, ${item.score??"?"}% match)`).join("; ");
+  setRequestNotice(candidateSummary?`${messages[status]??"Public candidates need review."} Candidates: ${candidateSummary}`:messages[status]??"Request saved. Verification is pending; the facility remains unavailable for referrals.");
  }
  async function requestUnlistedFacility(){
   if([requestForm.name,requestForm.city,requestForm.state].some(value=>value.trim().length<2)){setRequestNotice("Enter the facility name, city and state.");return}
