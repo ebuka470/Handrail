@@ -59,6 +59,14 @@ Deno.serve(async (req: Request) => {
       .eq("user_id", authData.user.id).eq("active", true).maybeSingle();
     if (!membership) return reply(403, { error: "Only an active member of the sending facility can run this check." });
 
+    const { data: aiAllowed, error: governanceError } = await admin.rpc("can_process_ai", {
+      target_facility: handoff.sender_facility_id,
+      target_patient: handoff.patient_id,
+    });
+    if (governanceError || aiAllowed !== true) {
+      return reply(403, { error: "External AI processing is disabled until facility governance approval and patient-specific documented authorization are recorded." });
+    }
+
     const { data: version, error: versionError } = await admin.from("handoff_versions")
       .select("id,version_number,referral_reason,clinical_summary,history_of_presenting_illness,relevant_history,medications,allergies,observations,requested_action,urgency")
       .eq("handoff_id", handoff.id).eq("version_number", handoff.current_version).single();
