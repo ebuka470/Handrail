@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, ArrowLeft, CheckCircle2, Clock3, FileText, KeyRound, Loader2, Mail, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock3, FileText, KeyRound, Loader2, ShieldCheck } from "lucide-react";
 import { supabase } from "./lib/supabase";
 
 type Preview = {
@@ -9,8 +9,6 @@ type Preview = {
   urgency: string;
   supporting_documents: number;
   expires_at: string;
-  recipient_email_hint: string;
-  identity_assurance: string;
 };
 type FullPacket = {
   handoff: { id: string; status: string; version: number };
@@ -24,9 +22,6 @@ type FullPacket = {
 export default function OnlineReceivePage({ locator }: { locator: string }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [passcode, setPasscode] = useState("");
-  const [recipientEmail, setRecipientEmail] = useState("");
-  const [emailLinkSent, setEmailLinkSent] = useState(false);
-  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
   const [packet, setPacket] = useState<FullPacket | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -47,53 +42,8 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
     return () => { alive = false; };
   }, [locator]);
 
-  useEffect(() => {
-    if (!supabase) return;
-    let alive = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (alive) setVerifiedEmail(data.session?.user.email?.trim().toLowerCase() ?? null);
-    });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setVerifiedEmail(session?.user.email?.trim().toLowerCase() ?? null);
-    });
-    return () => { alive = false; subscription.unsubscribe(); };
-  }, []);
-
-  async function sendVerificationLink() {
-    if (!supabase) return;
-    const email = recipientEmail.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-      setError("Enter the exact work email designated by the sender.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    const { error: emailError } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        emailRedirectTo: window.location.origin + "/receive?locator=" + encodeURIComponent(locator),
-        shouldCreateUser: true,
-      },
-    });
-    setBusy(false);
-    if (emailError) {
-      setError(emailError.message);
-      return;
-    }
-    setEmailLinkSent(true);
-    setError("Secure link sent. Open it in this browser to verify the designated email, then return to this page.");
-  }
-
-  async function useAnotherEmail() {
-    if (supabase) await supabase.auth.signOut();
-    setVerifiedEmail(null);
-    setEmailLinkSent(false);
-    setPasscode("");
-  }
-
   async function unlock() {
     if (!supabase) return;
-    if (!verifiedEmail) { setError("Verify the sender-designated email before entering the transfer PIN."); return; }
     setBusy(true);
     setError("");
     const { data: unlocked, error: unlockError } = await supabase.functions.invoke("resolve-handoff-transfer", {
@@ -196,7 +146,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
       <section className="panel mt-6 p-5 sm:p-7">
         <div className="flex items-center gap-2"><ShieldCheck className="text-brand-600"/><span className="text-xs font-bold uppercase tracking-widest text-brand-600">Online secure receiving</span></div>
         <h1 className="mt-2 text-2xl font-extrabold">Review incoming handoff</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-500">The QR identifies the transfer but does not unlock patient records. First verify the work email designated by the sender using a secure link, then enter the separate one-time PIN. No Handrail account or facility setup is required.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-500">The QR identifies the transfer but does not unlock patient records. Enter the separate one-time PIN supplied by the sender to open the full handoff. No Handrail account, email verification or facility setup is required.</p>
         {error && <div className="mt-4 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-xs leading-5 text-red-700"><AlertCircle size={15} className="mt-0.5 shrink-0"/>{error}</div>}
         {preview ? <>
           <div className="mt-5 rounded-xl border border-slate-200 p-4">
@@ -205,31 +155,21 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
             <div className="mt-4 space-y-3 text-sm">
               <div><p className="label">Sending facility</p><p className="font-semibold">{preview.sender_facility}</p></div>
               <div><p className="label">Intended receiving facility</p><p className="font-semibold">{preview.recipient_facility}</p></div>
-              <div><p className="label">Designated recipient email</p><p className="font-semibold">{preview.recipient_email_hint}</p></div>
               <div className="flex justify-between gap-3"><span className="text-slate-500">Supporting documents</span><span className="font-semibold">{preview.supporting_documents}</span></div>
               <div className="flex items-center gap-2 text-xs text-slate-500"><Clock3 size={14}/>Expires {new Date(preview.expires_at).toLocaleString()}</div>
             </div>
-            <p className="mt-4 rounded-lg bg-slate-50 p-3 text-[11px] leading-5 text-slate-600">Patient identity and source documents are hidden at this stage. {preview.identity_assurance}</p>
+            <p className="mt-4 rounded-lg bg-slate-50 p-3 text-[11px] leading-5 text-slate-600">Patient identity and source documents are hidden at this stage. The full packet is unlocked only after the separate one-time PIN is accepted.</p>
           </div>
-          {!verifiedEmail ? <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50 p-4">
-            <div className="flex items-center gap-2 text-sm font-bold text-blue-900"><Mail size={16}/>Verify recipient email</div>
-            <p className="mt-1 text-xs leading-5 text-blue-800">Enter the exact work email designated by the sender. Handrail will send a one-time secure link. The full patient record remains locked until this email and the separate PIN are verified.</p>
-            <label className="label mt-3">Recipient work email</label>
-            <input className="field" type="email" autoComplete="email" value={recipientEmail} onChange={e=>setRecipientEmail(e.target.value)} placeholder="your.work@email.org" maxLength={254}/>
-            <button className="btn-primary mt-3 w-full inline-flex items-center justify-center gap-2" disabled={busy} onClick={sendVerificationLink}>
-              {busy ? <Loader2 size={15} className="animate-spin"/> : <Mail size={15}/>}
-              {busy ? "Sending secure link…" : emailLinkSent ? "Resend secure link" : "Send secure verification link"}
-            </button>
-            {emailLinkSent ? <p className="mt-2 text-[11px] leading-5 text-blue-800">Open the email link on this device. This page will recognise the verified session automatically.</p> : null}
-          </div> : <div className="mt-5 rounded-xl border border-emerald-100 bg-emerald-50 p-4">
-            <div className="flex items-center justify-between gap-3"><p className="text-xs font-bold text-emerald-800"><CheckCircle2 size={14} className="mr-1 inline"/>Email verified: {verifiedEmail}</p><button className="text-[10px] font-semibold text-emerald-800 underline" onClick={useAnotherEmail}>Use another email</button></div>
+          <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50 p-4">
+            <div className="flex items-center gap-2 text-sm font-bold text-blue-900"><KeyRound size={16}/>Enter transfer PIN</div>
+            <p className="mt-1 text-xs leading-5 text-blue-800">Enter the 12-character PIN supplied separately by the sender. Do not share the PIN in the same channel as the QR code.</p>
             <label className="label mt-3">One-time transfer PIN</label>
             <input className="field text-center font-mono text-lg tracking-[.15em]" autoComplete="one-time-code" value={passcode} onChange={e => setPasscode(e.target.value.toUpperCase())} placeholder="Enter 12-character PIN" maxLength={12}/>
             <button className="btn-primary mt-3 w-full inline-flex items-center justify-center gap-2" disabled={busy || passcode.trim().length < 12} onClick={unlock}>
               {busy ? <Loader2 size={15} className="animate-spin"/> : <KeyRound size={15}/>}
               {busy ? "Verifying and opening…" : "Verify PIN and open handoff"}
             </button>
-          </div>}
+          </div>
         </> : !error ? <div className="mt-6 flex items-center gap-2 text-sm text-slate-500"><Loader2 size={16} className="animate-spin"/>Loading limited preview…</div> : null}
       </section>
     </div>

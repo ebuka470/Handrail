@@ -14,7 +14,6 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
   onNotice: (notice: Notice) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [recipientEmail, setRecipientEmail] = useState("");
   const [created, setCreated] = useState<CreatedTransfer | null>(null);
   const [qr, setQr] = useState("");
 
@@ -22,10 +21,6 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
 
   async function generate() {
     if (!supabase) return;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail.trim()) || recipientEmail.trim().length > 254) {
-      onNotice({ kind: "error", text: "Enter the intended receiver’s work email address." });
-      return;
-    }
     setBusy(true);
     setCreated(null);
     setQr("");
@@ -33,8 +28,6 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
       body: {
         handoff_id: handoff.id,
         expires_in_hours: 24,
-        recipient_email: recipientEmail.trim().toLowerCase(),
-        guest_access_enabled: false,
       },
     });
     if (error || data?.error) {
@@ -91,12 +84,11 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
 
   return <section className="panel p-5">
     <div className="flex items-center gap-2"><Link2 size={18} className="text-brand-600"/><h2 className="font-extrabold">Online secure transfer</h2></div>
-    <p className="mt-2 text-xs leading-5 text-slate-500">Designate the receiver’s work email. They verify it through a one-time secure link, then enter the separate PIN. No Handrail account or facility setup is required.</p>
+    <p className="mt-2 text-xs leading-5 text-slate-500">Create an expiring QR locator and a separate one-time PIN. The receiver scans the QR and enters the PIN to open the handoff; no receiver account or email verification is required.</p>
     {!canGenerate && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">{versionNumber !== handoff.current_version ? "Only the current version can be transferred." : handoff.status !== "dispatched" ? "Dispatch this handoff after clinician review before creating an online transfer." : "Only the sending facility can create an online transfer."}</p>}
-    <label className="mt-4 block"><span className="label">Intended receiver’s work email</span><input className="field" type="email" autoComplete="email" value={recipientEmail} onChange={e=>setRecipientEmail(e.target.value)} maxLength={254} placeholder="receiver@facility.org" required/></label>
     <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-900">
-      <p className="font-bold">Verified receiving · email link + PIN</p>
-      <p className="mt-1">The receiver verifies the sender-designated work email through a one-time secure link, then enters the separate PIN. No Handrail account or facility setup is required.</p>
+      <p className="font-bold">Two-part transfer link</p>
+      <p className="mt-1">The QR contains only an opaque locator. The PIN is separate and must be shared through a different channel.</p>
     </div>
     <button className="btn-primary mt-3 w-full inline-flex items-center justify-center gap-2" disabled={!canGenerate || busy} onClick={generate}>
       {busy ? <Loader2 size={15} className="animate-spin"/> : <QrCode size={15}/>}
@@ -111,15 +103,15 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
         <div className="flex items-center gap-2 text-xs font-bold text-amber-900"><KeyRound size={15}/>Separate one-time PIN</div>
         <p className="mt-2 break-all font-mono text-xl font-extrabold tracking-[.12em] text-amber-950">{created.passcode}</p>
         <button onClick={copyPasscode} className="btn-secondary mt-2 inline-flex items-center gap-2"><Copy size={14}/>Copy PIN</button>
-        <p className="mt-2 text-[11px] leading-5 text-amber-800">The receiver must verify the designated email and enter this PIN. Share it separately from the QR; it is displayed only once.</p>
+        <p className="mt-2 text-[11px] leading-5 text-amber-800">The receiver enters this PIN after scanning the QR. Share it separately from the QR; it is displayed only once.</p>
       </div>
       <button className="btn-secondary w-full border border-red-200 bg-red-50 text-red-700" disabled={busy} onClick={revoke}>Revoke this transfer</button>
       <div className="rounded-lg bg-slate-50 p-3 text-[11px] leading-5 text-slate-600">
         <p className="flex items-center gap-2 font-semibold"><ShieldCheck size={14}/>Access controls</p>
-        <p className="mt-1">Access requires verification of the designated email and the separate PIN. This does not independently verify professional licensure.</p>
+        <p className="mt-1">Access requires the separate one-time PIN. The transfer does not identify or verify the receiver’s professional credentials.</p>
         <p className="mt-1">Expires {new Date(created.expires_at).toLocaleString()}. The access grant lasts 10 minutes after successful verification.</p>
       </div>
     </div>}
-    <p className="mt-3 flex items-start gap-2 text-[10px] leading-4 text-slate-400"><UserRoundCheck size={13} className="mt-0.5 shrink-0"/>The email link verifies control of the sender-designated address; the PIN is a separate access factor. Neither independently verifies professional licensure.</p>
+    <p className="mt-3 flex items-start gap-2 text-[10px] leading-4 text-slate-400"><UserRoundCheck size={13} className="mt-0.5 shrink-0"/>The PIN is the receiver’s only access factor. Anyone who obtains both the QR locator and PIN may be able to open this transfer before it expires.</p>
   </section>;
 }
