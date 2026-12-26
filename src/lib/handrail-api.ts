@@ -115,7 +115,7 @@ export async function getFollowups(handoffIds: string[]): Promise<FollowupRecord
   return data || [];
 }
 
-export async function createAndDispatchHandoff(input: {
+export async function createHandoffDraft(input: {
   patientId: string;
   recipientFacilityId: string;
   reason: string;
@@ -126,7 +126,7 @@ export async function createAndDispatchHandoff(input: {
   files?: File[];
 }) {
   const sb = client();
-  const { data: handoffId, error: createError } = await sb.rpc("create_handoff", {
+  const { data: handoffId, error } = await sb.rpc("create_handoff", {
     patient_id: input.patientId,
     recipient_facility_id: input.recipientFacilityId,
     referral_reason: input.reason,
@@ -139,21 +139,23 @@ export async function createAndDispatchHandoff(input: {
     requested_action: null,
     urgency: input.urgency.toLowerCase()
   });
-  if (createError) throw createError;
-  if (input.files?.length) {
-    const { data: version, error: versionError } = await sb.from("handoff_versions")
-      .select("id").eq("handoff_id", handoffId).eq("version_number", 1).single();
-    if (versionError || !version) throw versionError || new Error("Draft version could not be loaded.");
-    for (const file of input.files) await uploadDocumentToVersion(handoffId as string, version.id, file);
-  }
+  if (error) throw error;
+  const { data: version, error: versionError } = await sb.from("handoff_versions")
+    .select("id").eq("handoff_id", handoffId).eq("version_number", 1).single();
+  if (versionError || !version) throw versionError || new Error("Draft version could not be loaded.");
+  const documents = [];
+  for (const file of input.files || []) documents.push(await uploadDocumentToVersion(handoffId as string, version.id, file));
+  return { handoffId: handoffId as string, versionId: version.id, documents };
+}
+
+export async function approveAndDispatchHandoff(handoffId: string) {
+  const sb = client();
   const { error: approveError } = await sb.rpc("approve_handoff_version", {
-    target_handoff: handoffId,
-    target_version: 1
+    target_handoff: handoffId, target_version: 1
   });
   if (approveError) throw approveError;
   const { error: dispatchError } = await sb.rpc("dispatch_handoff", { target_handoff: handoffId });
   if (dispatchError) throw dispatchError;
-  return handoffId as string;
 }
 
 export async function acknowledgeReceipt(input: {
