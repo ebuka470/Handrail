@@ -66,7 +66,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
   async function sendVerificationLink() {
     if (!supabase) return;
     const email = recipientEmail.trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       setError("Enter the exact work email designated by the sender.");
       return;
     }
