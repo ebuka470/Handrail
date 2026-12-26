@@ -117,12 +117,12 @@ export default function ExtractionReview({ document, canReview, onNotice, onAppl
   const isReady = record?.status === "ready";
   const isReviewed = record?.status === "reviewed";
 
-  return <section className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4">
+  return <section className="rounded-lg border border-blue-200 bg-blue-50 p-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2">
-        <span className="rounded-lg bg-indigo-100 p-2 text-indigo-700"><Sparkles size={16}/></span>
+        <span className="rounded-lg bg-blue-100 p-2 text-brand-700"><Sparkles size={16}/></span>
         <div>
-          <h3 className="text-sm font-extrabold text-ink">AI document extraction</h3>
+          <h3 className="text-sm font-extrabold text-ink">AI-assisted draft · Review required</h3>
           <p className="text-[11px] text-slate-500">Assisted transcription · clinician verification required</p>
         </div>
       </div>
