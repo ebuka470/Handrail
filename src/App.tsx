@@ -2,16 +2,12 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { CalendarCheck, ArrowLeftRight, QrCode, Mail, Lock, Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, Bell, Building2, Check, ChevronDown, CircleHelp, ClipboardList, FileText, HeartPulse, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, ShieldCheck, Stethoscope, Users, X, Clock3, AlertCircle, Upload, Paperclip, RefreshCw } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
-import { getPendingAcknowledgements, notifySyncQueueChanged, queueAcknowledgement, removePendingAcknowledgement } from "./lib/offline";
-import { flushPendingAcknowledgements } from "./lib/sync";
 import type { Facility, Patient, Handoff, HandoffVersion, DocumentRow } from "./types";
-import TransferPanel from "./components/TransferPanel";
 import FacilityAdmin from "./components/FacilityAdmin";
 import ExtractionReview from "./components/ExtractionReview";
 import OnlineTransferPanel from "./components/OnlineTransferPanel";
-import HandoffFollowUps from "./components/HandoffFollowUps";
-import FhirExportButton from "./components/FhirExportButton";
 import HandoffReceiptPanel from "./components/HandoffReceiptPanel";
+import HandoffIntelligence from "./components/HandoffIntelligence";
 import ReceivePage from "./ReceivePage";
 
 type User = { id:string; email?:string };
@@ -33,7 +29,6 @@ function App(){
   const [notice,setNotice]=useState<{kind:"error"|"success";text:string}|null>(null);
   const [busy,setBusy]=useState(false);
   const [online,setOnline]=useState(()=>typeof navigator==="undefined"?true:navigator.onLine);
-  const [pendingSync,setPendingSync]=useState(0);
   const [reloadKey,setReloadKey]=useState(0);
   const [showFacilityMenu,setShowFacilityMenu]=useState(false);
   const [loadedFor,setLoadedFor]=useState("");
@@ -47,8 +42,7 @@ function App(){
     else if(path==="/received") setSection("received");
     else if(path==="/sent") setSection("sent");
     else if(path==="/handoffs"||path.startsWith("/handoffs/")) setSection("handoffs");
-    else if(path==="/follow-ups") setSection("followups");
-    else if(path==="/patients") setSection("patients");
+        else if(path==="/patients") setSection("patients");
     else if(path==="/facility") setSection("facility");
     else if(path==="/new-handoff") setSection("handoffs");
   },[location.pathname]);
@@ -108,30 +102,6 @@ function App(){
     return ()=>{window.removeEventListener("online",update);window.removeEventListener("offline",update)};
   },[]);
 
-  useEffect(()=>{
-    if(!user)return;
-    let alive=true;
-    const updateQueue=()=>{getPendingAcknowledgements().then(items=>{if(alive)setPendingSync(items.length)}).catch(()=>{if(alive)setPendingSync(0)})};
-    updateQueue();
-    window.addEventListener("handrail:sync-queue-changed",updateQueue);
-    return ()=>{alive=false;window.removeEventListener("handrail:sync-queue-changed",updateQueue)};
-  },[user]);
-
-  useEffect(()=>{
-    if(!user||!supabase||!online)return;
-    let alive=true;
-    (async()=>{
-      try{
-        const synced=await flushPendingAcknowledgements(supabase);
-        const pending=await getPendingAcknowledgements();
-        if(alive){setPendingSync(pending.length);if(synced>0)setReloadKey(v=>v+1)}
-      }catch{
-        if(alive)setNotice({kind:"error",text:"Offline actions are saved on this device and will retry when the connection is available."});
-      }
-    })();
-    return ()=>{alive=false};
-  },[user,online]);
-
   const refresh=()=>setReloadKey(v=>v+1);
   const filtered=useMemo(()=>handoffs.filter(h=>{
     const text=[h.patient?.given_name,h.patient?.family_name,h.sender?.name,h.recipient?.name,h.id].join(" ").toLowerCase();
@@ -146,7 +116,7 @@ function App(){
     setBusy(false);
     if(error){setNotice({kind:"error",text:error.message});return}
     const {data:row}=await supabase.from("facilities").select("id,name,facility_type,city,state").eq("id",id).single();
-    if(row){setFacility(row as Facility);setFacilities([row as Facility]);setNotice({kind:"success",text:"Facility workspace created."})}
+    if(row){setFacility(row as Facility);setFacilities([row as Facility]);setNotice({kind:"success",text:"Facility profile created."})}
   }
   async function createPatient(data:Record<string,string>){
     if(!supabase||!facility||!user)return;setBusy(true);
@@ -192,28 +162,27 @@ function App(){
       <nav className="mt-3 space-y-1">
         {nav.map(n=><button key={n.id} className={`nav-item ${section===n.id&&!pathId?"active":""}`} onClick={()=>{setSection(n.id);navigate(n.id==="overview"?"/":"/"+n.id);setSelected(null)}}><n.icon size={18}/><span className="flex-1">{n.label}</span>{n.count? <span className="rounded-full bg-white px-2 py-0.5 text-[11px]">{n.count}</span>:null}</button>)}
       </nav>
-      <div className="mt-8 px-2 text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Workspace tools</div>
+      <div className="mt-8 px-2 text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Facility tools</div>
       <nav className="mt-3 space-y-1">
-        <button className="nav-item" onClick={()=>setNotice({kind:"success",text:"Follow-up tracking is being added in the next phase."})}><Activity size={18}/>Follow-ups</button>
         <button className="nav-item" onClick={()=>{setSection("facility");navigate("/facility")}}><Building2 size={18}/>Facility & access</button>
       </nav>
       <div className="mt-auto">
         <div className="rounded-2xl bg-brand-50 p-3">
-          <div className="flex items-center gap-2 text-brand-700"><ShieldCheck size={16}/><span className="text-xs font-bold">Private workspace</span></div>
+          <div className="flex items-center gap-2 text-brand-700"><ShieldCheck size={16}/><span className="text-xs font-bold">Private facility data</span></div>
           <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">Access is restricted by facility membership and row-level security.</p>
         </div>
         <button onClick={signOut} className="nav-item mt-4"><LogOut size={18}/>Sign out</button>
       </div>
     </aside>
     <div className="main-area flex min-h-screen flex-col">
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 md:hidden"><Brand compact/><div className="min-w-0 flex-1"><p className="text-sm font-bold">Handrail</p><p className="truncate text-xs text-slate-500">{facility.name}</p></div><span className={`rounded-full px-3 py-1 text-xs font-semibold ${online&&!pendingSync?"bg-emerald-50 text-emerald-700":"bg-amber-50 text-amber-700"}`}>{!online?"Offline":pendingSync?`${pendingSync} queued`:"Online"}</span><button aria-label="Facility and settings" className="px-2 text-xl" onClick={()=>navigate("/facility")}>⋮</button></header>
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 md:hidden"><Brand compact/><div className="min-w-0 flex-1"><p className="text-sm font-bold">Handrail</p><p className="truncate text-xs text-slate-500">{facility.name}</p></div><span className={`rounded-full px-3 py-1 text-xs font-semibold ${online?"bg-emerald-50 text-emerald-700":"bg-amber-50 text-amber-700"}`}>{online?"Online":"Offline"}</span><button aria-label="Facility and settings" className="px-2 text-xl" onClick={()=>navigate("/facility")}>⋮</button></header>
       <header className="!hidden md:!flex topbar sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/80 bg-[#f4f6fa]/90 px-8 py-4 backdrop-blur-xl">
         <div className="flex items-center gap-3">
           <div className="md:hidden"><Brand compact/></div>
           <div className="hidden md:block"><p className="text-xs font-semibold text-slate-400">Facility workspace</p><div className="relative mt-0.5"><button onClick={()=>setShowFacilityMenu(!showFacilityMenu)} className="flex items-center gap-2 text-sm font-bold text-ink">{facility.name}<ChevronDown size={14}/></button>{showFacilityMenu&&<div className="absolute left-0 top-8 z-30 w-64 rounded-xl border bg-white p-2 shadow-soft">{facilities.map(f=><button key={f.id} onClick={()=>{setFacility(f);setShowFacilityMenu(false)}} className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50">{f.name}</button>)}</div>}</div></div>
         </div>
         <div className="flex items-center gap-3">
-          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500 sm:flex"><span className={`h-2 w-2 rounded-full ${online?"bg-mint":"bg-red-500"}`}/>{user.email}</div><div className={`rounded-full px-3 py-2 text-[11px] font-bold ${online?"bg-emerald-50 text-emerald-700":"bg-red-50 text-red-700"}`}>{online?"Online":"Offline"}{pendingSync>0?` · ${pendingSync} pending`: ""}</div>
+          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500 sm:flex"><span className={`h-2 w-2 rounded-full ${online?"bg-mint":"bg-red-500"}`}/>{user.email}</div><div className={`rounded-full px-3 py-2 text-[11px] font-bold ${online?"bg-emerald-50 text-emerald-700":"bg-red-50 text-red-700"}`}>{online?"Online":"Offline"}</div>
           <button className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500" title="Facility settings" onClick={()=>{setSection("facility");navigate("/facility")}}><Settings size={17}/></button><button className="relative rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500" onClick={()=>setNotice({kind:"success",text:"You're all caught up."})}><Bell size={17}/></button>
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">{initials(facility.name)}</div>
         </div>
@@ -224,8 +193,7 @@ function App(){
         {pathId&&currentHandoff?<HandoffDetail handoff={currentHandoff} facility={facility} online={online} onBack={()=>navigate("/handoffs")} onNotice={setNotice} onRefresh={refresh}/>:null}
         {!pathId&&section==="overview"?<Overview facility={facility} counts={counts} handoffs={handoffs} onNavigate={s=>{setSection(s);navigate("/"+(s==="overview"?"":s))}} onSelect={h=>navigate("/handoffs/"+h.id)}/>:null}
         {!pathId&&["received","sent","handoffs"].includes(section)?<HandoffList section={section} facility={facility} handoffs={filtered} search={search} setSearch={setSearch} onSelect={h=>navigate("/handoffs/"+h.id)} onNew={()=>navigate("/new-handoff")}/>:null}
-        {location.pathname==="/follow-ups"?<FollowUps handoffs={handoffs} facilityId={facility.id}/>:null}
-        {!pathId&&section==="patients"?<PatientList patients={patients} onCreate={createPatient} busy={busy}/>:null}
+                {!pathId&&section==="patients"?<PatientList patients={patients} onCreate={createPatient} busy={busy}/>:null}
         {!pathId&&section==="facility"?<FacilityAdmin facility={facility} userId={user.id} onNotice={setNotice}/>:null}
         {location.pathname==="/new-handoff"?<NewHandoff patients={patients} currentFacility={facility} onCreate={createHandoff} busy={busy}/>:null}
         {pathId&&!currentHandoff?<div className="panel p-8 text-center"><p className="font-semibold">Handoff not found in this workspace.</p><button className="btn-secondary mt-4" onClick={()=>navigate("/handoffs")}>Back to handoffs</button></div>:null}
@@ -290,7 +258,7 @@ function NewPassword({onDone}:{onDone:()=>void}){
 }
 function FacilitySetup({onCreate,busy,email,onSignOut}:{onCreate:(d:any)=>void;busy:boolean;email:string;onSignOut:()=>void}){
  const [name,setName]=useState("");const [type,setType]=useState("clinic");const [city,setCity]=useState("");const [state,setState]=useState("");const [address,setAddress]=useState("");const [phone,setPhone]=useState("");
- return <div className="flex min-h-screen items-center justify-center bg-[#eef3f9] p-4"><div className="panel w-full max-w-xl p-7 sm:p-9"><Brand/><div className="mt-8"><p className="text-xs font-bold uppercase tracking-[.15em] text-brand-600">Workspace setup</p><h1 className="mt-2 text-3xl font-extrabold">Create your facility</h1><p className="mt-2 text-sm leading-6 text-slate-500">This creates a private workspace and makes you its owner. You can add team members later.</p><div className="mt-5 rounded-xl bg-brand-50 px-4 py-3 text-xs text-brand-700">{email}</div></div><form className="mt-6 space-y-4" onSubmit={e=>{e.preventDefault();onCreate({name,type,city,state,address,phone})}}><div><label className="label">Facility name *</label><input className="field" required value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Riverside Medical Centre"/></div><div><label className="label">Facility type</label><select className="field" value={type} onChange={e=>setType(e.target.value)}><option value="clinic">Clinic</option><option value="hospital">Hospital</option><option value="diagnostic_centre">Diagnostic centre</option><option value="specialist_centre">Specialist centre</option><option value="other">Other</option></select></div><div className="grid grid-cols-2 gap-3"><div><label className="label">City</label><input className="field" value={city} onChange={e=>setCity(e.target.value)} placeholder="City"/></div><div><label className="label">State</label><input className="field" value={state} onChange={e=>setState(e.target.value)} placeholder="State"/></div></div><div><label className="label">Address</label><input className="field" value={address} onChange={e=>setAddress(e.target.value)} placeholder="Street address"/></div><div><label className="label">Facility phone</label><input className="field" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Optional"/></div><button className="btn-primary w-full" disabled={busy}>{busy?"Creating workspace…":"Create facility workspace"}</button></form><button onClick={onSignOut} className="mt-4 w-full text-center text-xs font-semibold text-slate-400">Sign out</button></div></div>
+ return <div className="flex min-h-screen items-center justify-center bg-[#eef3f9] p-4"><div className="panel w-full max-w-xl p-7 sm:p-9"><Brand/><div className="mt-8"><p className="text-xs font-bold uppercase tracking-[.15em] text-brand-600">Facility setup</p><h1 className="mt-2 text-3xl font-extrabold">Create your facility</h1><p className="mt-2 text-sm leading-6 text-slate-500">This creates a private workspace and makes you its owner. You can add team members later.</p><div className="mt-5 rounded-xl bg-brand-50 px-4 py-3 text-xs text-brand-700">{email}</div></div><form className="mt-6 space-y-4" onSubmit={e=>{e.preventDefault();onCreate({name,type,city,state,address,phone})}}><div><label className="label">Facility name *</label><input className="field" required value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Riverside Medical Centre"/></div><div><label className="label">Facility type</label><select className="field" value={type} onChange={e=>setType(e.target.value)}><option value="clinic">Clinic</option><option value="hospital">Hospital</option><option value="diagnostic_centre">Diagnostic centre</option><option value="specialist_centre">Specialist centre</option><option value="other">Other</option></select></div><div className="grid grid-cols-2 gap-3"><div><label className="label">City</label><input className="field" value={city} onChange={e=>setCity(e.target.value)} placeholder="City"/></div><div><label className="label">State</label><input className="field" value={state} onChange={e=>setState(e.target.value)} placeholder="State"/></div></div><div><label className="label">Address</label><input className="field" value={address} onChange={e=>setAddress(e.target.value)} placeholder="Street address"/></div><div><label className="label">Facility phone</label><input className="field" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Optional"/></div><button className="btn-primary w-full" disabled={busy}>{busy?"Creating workspace…":"Create facility workspace"}</button></form><button onClick={onSignOut} className="mt-4 w-full text-center text-xs font-semibold text-slate-400">Sign out</button></div></div>
 }
 function PageHeading({eyebrow,title,description,action}:{eyebrow:string;title:string;description:string;action?:React.ReactNode}){return <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className="text-[11px] font-bold uppercase tracking-[.16em] text-brand-600">{eyebrow}</p><h1 className="mt-1 text-3xl font-extrabold text-ink">{title}</h1><p className="mt-2 text-sm text-slate-500">{description}</p></div>{action}</div>}
 function Overview({facility,counts,handoffs,onSelect}:{facility:Facility;counts:any;handoffs:Handoff[];onNavigate:(s:string)=>void;onSelect:(h:Handoff)=>void}){
@@ -463,42 +431,15 @@ function HandoffDetail({handoff:h,facility,online,onBack,onNotice,onRefresh}:{ha
  async function acknowledge(){
   if(!supabase||!version)return;
   setBusy(true);
-  try{
-    const {data:{session}}=await supabase.auth.getSession();
-    if(!session?.user)throw new Error("Sign in again before syncing this acknowledgement.");
-    const queued=await queueAcknowledgement(h.id,version.version_number,session.user.id);
-    notifySyncQueueChanged();
-    if(!online){
-      setBusy(false);
-      onNotice({kind:"success",text:"Receipt acknowledgement saved on this device. It is not yet recorded by the receiving server; it will sync when online. Any note was not saved offline."});
-      return;
-    }
-    const {error}=await supabase.rpc("acknowledge_handoff_synced",{
-      target_handoff:h.id,
-      target_version:version.version_number,
-      client_event_id:queued.eventId,
-      acknowledgement_note:note||null
-    });
-    setBusy(false);
-    if(error){
-      const status=(error as {status?:number}).status;
-      if(status&&status>=400&&status<500&&status!==401&&status!==403){
-        await removePendingAcknowledgement(queued.eventId);
-        notifySyncQueueChanged();
-        onNotice({kind:"error",text:error.message});
-      }else{
-        onNotice({kind:"success",text:"Connection interrupted. The acknowledgement is queued on this device and will retry. It is not yet confirmed by the server."});
-      }
-      return;
-    }
-    await removePendingAcknowledgement(queued.eventId);
-    notifySyncQueueChanged();
-    onNotice({kind:"success",text:"Receipt acknowledged for version "+version.version_number+"."});
-    onRefresh();
-  }catch(error){
-    setBusy(false);
-    onNotice({kind:"error",text:error instanceof Error?error.message:"Could not save the offline acknowledgement."});
-  }
+  const {error}=await supabase.rpc("acknowledge_handoff",{
+    target_handoff:h.id,
+    target_version:version.version_number,
+    acknowledgement_note:note||null
+  });
+  setBusy(false);
+  if(error){onNotice({kind:"error",text:error.message});return}
+  onNotice({kind:"success",text:"Receipt acknowledged for version "+version.version_number+"."});
+  onRefresh();
  }
  async function upload(file:File){if(!supabase||!version)return;if(file.size>15*1024*1024){onNotice({kind:"error",text:"Files must be 15 MB or smaller."});return}setBusy(true);const ext=file.name.split(".").pop()?.toLowerCase()||"file";const path=`${h.id}/v${version.version_number}/${crypto.randomUUID()}.${ext}`;const {error:uploadError}=await supabase.storage.from("handoff-documents").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});if(uploadError){setBusy(false);onNotice({kind:"error",text:uploadError.message});return}const {error:rowError}=await supabase.from("documents").insert({handoff_version_id:version.id,uploaded_by:(await supabase.auth.getUser()).data.user?.id,storage_path:path,file_name:file.name,mime_type:file.type||"application/octet-stream",file_size:file.size,status:"available"});setBusy(false);if(rowError){onNotice({kind:"error",text:rowError.message});return}const {data}=await supabase.from("documents").select("*").eq("handoff_version_id",version.id);setDocuments((data??[]) as DocumentRow[]);onNotice({kind:"success",text:"Document uploaded to private storage."})}
  async function download(doc:DocumentRow){const {data,error}=await supabase!.storage.from("handoff-documents").createSignedUrl(doc.storage_path,60);if(error)onNotice({kind:"error",text:error.message});else window.open(data.signedUrl,"_blank","noopener,noreferrer")}
@@ -507,12 +448,13 @@ function HandoffDetail({handoff:h,facility,online,onBack,onNotice,onRefresh}:{ha
  <div role="tablist" className="panel mb-4 grid grid-cols-4 text-center text-xs font-semibold">{[["summary","Summary"],["docs","Documents & AI"],["history","History"],["share","Share & follow-up"]].map(([id,label])=><button type="button" role="tab" aria-selected={tab===id} key={id} onClick={()=>setTab(id)} className={`border-b-2 px-1 py-3 ${tab===id?"border-brand-500 text-brand-600":"border-transparent text-slate-500"}`}>{label}</button>)}</div>
  <div className={"tabbed tab-"+tab}><div className="space-y-5"><section data-tab="summary" className="panel p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-slate-400">Version {version.version_number} · Created {fmtDate(version.created_at)}</p><h2 className="mt-1 text-xl font-extrabold">{version.referral_reason}</h2></div><span className={`status ${version.urgency==="emergency"||version.urgency==="urgent"?"status-cancelled":"status-dispatched"}`}>{version.urgency} priority</span></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><Info label="From" value={h.sender?.name??"Sending facility"}/><Info label="To" value={h.recipient?.name??"Receiving facility"}/></div>{[["Clinical summary",version.clinical_summary],["History of presenting illness",version.history_of_presenting_illness],["Relevant history",version.relevant_history],["Medications",version.medications],["Allergies",version.allergies],["Requested action",version.requested_action]].map(([label,value])=><div key={label as string} className="mt-5 border-t border-slate-100 pt-4"><p className="label">{label}</p><p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">{value||"Not provided"}</p></div>)}</section>
  <section data-tab="docs" className="panel p-5 sm:p-6"><div className="flex items-center justify-between"><div><h2 className="font-extrabold">Documents</h2><p className="mt-1 text-xs text-slate-400">Private files shared with the handoff participants</p></div>{isSender&&h.status==="draft"&&<label className="btn-secondary inline-flex cursor-pointer items-center gap-2"><Upload size={15}/>Upload<input type="file" className="hidden" accept=".pdf,image/png,image/jpeg,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)upload(f);e.currentTarget.value=""}}/></label>}</div>{documents.length?<div className="mt-4 space-y-2">{documents.map(d=><button key={d.id} onClick={()=>download(d)} className="flex w-full items-center gap-3 rounded-xl border border-slate-100 p-3 text-left hover:bg-slate-50"><FileText size={18} className="text-brand-600"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{d.file_name}</span><span className="text-[11px] text-slate-400">{(d.file_size/1024/1024).toFixed(2)} MB · {d.mime_type}</span></span><ArrowDownLeft size={15} className="text-slate-400"/></button>)}</div>:<p className="mt-5 text-sm text-slate-400">No documents attached to this version.</p>}{documents.length&&isSender&&h.status==="draft"?<div className="mt-5 space-y-3">{documents.map(d=><ExtractionReview key={d.id} document={d} canReview={isSender&&h.status==="draft"} onNotice={onNotice} onApplied={async()=>{if(supabase&&version){const {data}=await supabase.from("handoff_versions").select("*").eq("id",version.id).single();if(data)setVersion(data as HandoffVersion)}onRefresh()}}/>)}</div>:null}</section>
- <section data-tab="history" className="panel p-5 sm:p-6"><h2 className="font-extrabold">Version history</h2><div className="mt-4 space-y-3">{history.map(v=><button key={v.id} onClick={()=>setVersion(v)} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left ${v.id===version.id?"border-brand-200 bg-brand-50":"border-slate-100"}`}><span className="rounded-lg bg-white px-2.5 py-1 text-xs font-extrabold text-brand-600">v{v.version_number}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{v.referral_reason}</span><span className="text-[11px] text-slate-400">{fmtDate(v.created_at)}</span></span>{v.id===version.id&&<Check size={16} className="text-brand-600"/>}</button>)}</div><p className="mt-3 text-[11px] text-slate-400">Clinical versions are immutable. A later update will create a new version rather than overwrite this one.</p></section><div data-tab="share"><HandoffFollowUps handoffId={h.id} versionId={version.id} facility={facility} canWrite={!["closed","cancelled"].includes(h.status)} onNotice={onNotice}/></div></div>
+ <HandoffIntelligence handoffId={h.id} canRun={isSender&&h.status==="draft"} onNotice={onNotice}/>
+ <section data-tab="history" className="panel p-5 sm:p-6"><h2 className="font-extrabold">Version history</h2><div className="mt-4 space-y-3">{history.map(v=><button key={v.id} onClick={()=>setVersion(v)} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left ${v.id===version.id?"border-brand-200 bg-brand-50":"border-slate-100"}`}><span className="rounded-lg bg-white px-2.5 py-1 text-xs font-extrabold text-brand-600">v{v.version_number}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{v.referral_reason}</span><span className="text-[11px] text-slate-400">{fmtDate(v.created_at)}</span></span>{v.id===version.id&&<Check size={16} className="text-brand-600"/>}</button>)}</div><p className="mt-3 text-[11px] text-slate-400">Clinical versions are immutable. A later update will create a new version rather than overwrite this one.</p></section></div>
  <aside className="space-y-4"><section data-tab="none" className="panel p-5"><h2 className="font-extrabold">Handoff progress</h2><div className="mt-4 space-y-3">{["draft","dispatched","in_transit","received","acknowledged"].map((s,i)=>{const order=["draft","dispatched","in_transit","received","acknowledged"];const done=order.indexOf(h.status)>=i;return <div key={s} className="flex items-center gap-3"><span className={`flex h-6 w-6 items-center justify-center rounded-full ${done?"bg-emerald-100 text-emerald-700":"bg-slate-100 text-slate-400"}`}>{done?<Check size={13}/>:<span className="text-[10px]">{i+1}</span>}</span><span className={`text-sm capitalize ${done?"font-bold text-ink":"text-slate-400"}`}>{statusLabel(s)}</span></div>})}</div></section><div data-tab="summary"><HandoffReceiptPanel handoffId={h.id} versionId={version.id} versionNumber={version.version_number}/></div>
  {isSender&&["dispatched","in_transit","received","acknowledged"].includes(h.status)?<section data-tab="history" className="panel p-5"><h2 className="font-extrabold">Create a corrected version</h2><p className="mt-2 text-xs leading-5 text-slate-500">Corrections never overwrite a dispatched version. A new draft version is created, active online transfers for the previous version are revoked, and the earlier receipt history remains attached to that version.</p><label className="label mt-4">Reason for correction *</label><textarea className="field min-h-[80px]" maxLength={1000} value={revisionReason} onChange={e=>setRevisionReason(e.target.value)} placeholder="Explain why a corrected handoff version is needed…"/><p className="mt-2 text-[10px] leading-5 text-slate-400">Supporting documents are not copied to the new version. Upload the required source files again. Offline copies already decrypted by a recipient cannot be remotely revoked.</p><button onClick={createRevision} disabled={busy||revisionReason.trim().length<5} className="btn-secondary mt-3 w-full">{busy?"Creating version…":"Create new draft version"}</button></section>:null}
  {isSender&&h.status==="draft"&&version.version_number===h.current_version?<section data-tab="summary" className="panel p-5"><h2 className="font-extrabold">Clinician review & dispatch</h2>{version.reviewed_at?<p className="mt-2 rounded-lg bg-emerald-50 p-3 text-xs leading-5 text-emerald-800">Reviewed by an authorized sending-facility account on {fmtDate(version.reviewed_at)}. You can now dispatch this exact version.</p>:<p className="mt-2 text-xs leading-5 text-slate-500">Check the patient, referral fields and every source document against the original. The approval records that your facility reviewed this packet; it is not an AI clinical decision.</p>}<button onClick={approve} disabled={busy||!!version.reviewed_at} className="btn-secondary mt-4 w-full">{busy?"Working…":version.reviewed_at?"Review recorded":"Confirm clinician review"}</button><button onClick={dispatch} disabled={busy||!version.reviewed_at} className="btn-primary mt-2 w-full">{busy?"Working…":"Dispatch handoff"}</button></section>:null}
  {!isSender&&["dispatched","in_transit","received","acknowledged"].includes(h.status)&&<section data-tab="summary" className="panel p-5"><h2 className="font-extrabold">Acknowledge receipt</h2><p className="mt-2 text-xs leading-5 text-slate-500">Acknowledgement confirms receipt of this version, not clinical acceptance or transfer of responsibility. Offline acknowledgements remain pending until the server confirms synchronization.</p><label className="label mt-4">Optional note</label><textarea className="field min-h-[70px]" value={note} onChange={e=>setNote(e.target.value)} placeholder="Receipt note…"/><button onClick={acknowledge} disabled={busy||history.some(v=>v.version_number===version.version_number&&false)} className="btn-primary mt-3 w-full">Acknowledge v{version.version_number}</button></section>}
- <div data-tab="share" className="space-y-4"><TransferPanel handoff={h} version={version} patient={h.patient} senderName={h.sender?.name??"Sending facility"} recipientName={h.recipient?.name??"Receiving facility"} canCreate={isSender}/><OnlineTransferPanel handoff={h} versionNumber={version.version_number} canCreate={isSender} onNotice={onNotice}/><FhirExportButton handoff={h} version={version} patient={h.patient} sender={h.sender??facility} recipient={h.recipient??facility} onNotice={onNotice}/><div className="rounded-xl border border-amber-100 bg-amber-50 p-4"><div className="flex items-center gap-2 text-xs font-bold text-amber-800"><AlertCircle size={15}/>Development build</div><p className="mt-2 text-[11px] leading-5 text-amber-800/80">The app shell is cached. A receipt acknowledgement can be queued only for a handoff already loaded in the active session. Patient records and documents are not cached by the app; only an explicitly generated encrypted offline bundle can be opened offline. Online QR transfer uses a separate passcode. Registered-device cryptographic trust and automatic offline receipt synchronization are not complete. Do not use this build for real patient care.</p></div></div></aside></div></>
+ <div data-tab="share" className="space-y-4"><OnlineTransferPanel handoff={h} versionNumber={version.version_number} canCreate={isSender} onNotice={onNotice}/></div></aside></div></>
 }
 function Info({label,value}:{label:string;value:string}){return <div className="rounded-xl bg-slate-50 p-3"><p className="label">{label}</p><p className="text-sm font-semibold">{value}</p></div>}
 export default App;
