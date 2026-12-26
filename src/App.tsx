@@ -8,6 +8,7 @@ import ExtractionReview from "./components/ExtractionReview";
 import OnlineTransferPanel from "./components/OnlineTransferPanel";
 import HandoffReceiptPanel from "./components/HandoffReceiptPanel";
 import HandoffIntelligence from "./components/HandoffIntelligence";
+import NotificationBell from "./components/NotificationBell";
 import ReceivePage from "./ReceivePage";
 
 type User = { id:string; email?:string };
@@ -183,7 +184,7 @@ function App(){
         </div>
         <div className="flex items-center gap-3">
           <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500 sm:flex"><span className={`h-2 w-2 rounded-full ${online?"bg-mint":"bg-red-500"}`}/>{user.email}</div><div className={`rounded-full px-3 py-2 text-[11px] font-bold ${online?"bg-emerald-50 text-emerald-700":"bg-red-50 text-red-700"}`}>{online?"Online":"Offline"}</div>
-          <button className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500" title="Facility settings" onClick={()=>{setSection("facility");navigate("/facility")}}><Settings size={17}/></button><button className="relative rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500" onClick={()=>setNotice({kind:"success",text:"You're all caught up."})}><Bell size={17}/></button>
+          <button className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500" title="Facility settings" onClick={()=>{setSection("facility");navigate("/facility")}}><Settings size={17}/></button><NotificationBell userId={user.id} onSelect={handoffId=>navigate("/handoffs/"+handoffId)}/>
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">{initials(facility.name)}</div>
         </div>
       </header>
@@ -199,7 +200,7 @@ function App(){
         {pathId&&!currentHandoff?<div className="panel p-8 text-center"><p className="font-semibold">Handoff not found in this facility.</p><button className="btn-secondary mt-4" onClick={()=>navigate("/handoffs")}>Back to handoffs</button></div>:null}
       </main>
       <nav className="mobile-nav fixed bottom-0 left-0 right-0 z-30 justify-around border-t border-slate-200 bg-white px-2 pb-[max(10px,env(safe-area-inset-bottom))] pt-2">
-        {([["/","Home",LayoutDashboard],["/handoffs","Handoffs",ArrowLeftRight],["/receive","Scan",QrCode],["/follow-ups","Follow-ups",CalendarCheck]] as const).map(([to,label,Icon])=>{const on=to==="/"?location.pathname==="/":to==="/handoffs"?/^\/(handoffs|sent|received)/.test(location.pathname):location.pathname===to;return <Link key={to} to={to} className={`flex flex-col items-center gap-1 text-[11px] font-semibold ${on?"text-brand-600":"text-slate-500"}`}><span className={`rounded-full px-5 py-1 ${on?"bg-brand-100":""}`}><Icon size={19}/></span>{label}</Link>})}
+        {([["/","Home",LayoutDashboard],["/handoffs","Handoffs",ArrowLeftRight],["/receive","Scan",QrCode],["/handoff history","handoff history",CalendarCheck]] as const).map(([to,label,Icon])=>{const on=to==="/"?location.pathname==="/":to==="/handoffs"?/^\/(handoffs|sent|received)/.test(location.pathname):location.pathname===to;return <Link key={to} to={to} className={`flex flex-col items-center gap-1 text-[11px] font-semibold ${on?"text-brand-600":"text-slate-500"}`}><span className={`rounded-full px-5 py-1 ${on?"bg-brand-100":""}`}><Icon size={19}/></span>{label}</Link>})}
       </nav>
     </div>
   </div>;
