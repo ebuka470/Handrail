@@ -29,7 +29,10 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
   const [error, setError] = useState("");
   const [assurance, setAssurance] = useState("");
   const [grantToken, setGrantToken] = useState("");
-  const [receipt, setReceipt] = useState<{ acknowledged_at: string; assurance: string } | null>(null);\n  const [receiverName, setReceiverName] = useState("");\n  const [receiverRole, setReceiverRole] = useState("");\n  const [receiverFacility, setReceiverFacility] = useState("");
+  const [receipt, setReceipt] = useState<{ acknowledged_at: string; assurance: string } | null>(null);
+  const [receiverName, setReceiverName] = useState("");
+  const [receiverRole, setReceiverRole] = useState("");
+  const [receiverFacility, setReceiverFacility] = useState("");
 
   useEffect(() => {
     let alive = true;
