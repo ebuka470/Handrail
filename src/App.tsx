@@ -4,8 +4,8 @@ import { addFollowup, acknowledgeReceipt, approveAndDispatchHandoff, accessPatie
 import { recordReceipt, pendingReceipts, setReceiptState } from "./lib/offline";
 import {
   Activity, AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Camera, Check, CheckCircle2, Download,
-  ChevronDown, ChevronRight, Clock3, Cloud, FilePlus2, FileText,
-  Filter, Home, Inbox, KeyRound, LockKeyhole, MessageCircle,
+  ChevronDown, ChevronRight, Clock3, FilePlus2, FileText,
+  Home, Inbox, KeyRound, LockKeyhole, MessageCircle,
   MoreHorizontal, Plus, QrCode, Search, Send, Settings, ShieldCheck, Upload,
   Users, WifiOff, X
 } from "lucide-react";
