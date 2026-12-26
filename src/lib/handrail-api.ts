@@ -20,7 +20,7 @@ export type HandoffRecord = {
   sender: { name: string } | null;
   recipient: { name: string } | null;
   patient: { local_reference: string | null } | null;
-  versions: Array<{ id: string; version_number: number; referral_reason: string; clinical_summary: string | null; urgency: string; created_at: string }>;
+  versions: Array<{ id: string; version_number: number; referral_reason: string; clinical_summary: string | null; urgency: string; created_at: string; documents?: Array<{id:string;file_name:string;mime_type:string;file_size:number;status:string}> }>;
   acknowledgements: Array<{ id: string; handoff_version_id: string; acknowledged_at: string }>;
 };
 
@@ -98,7 +98,7 @@ export async function getHandoffs(facilityId: string): Promise<HandoffRecord[]> 
       sender:facilities!handoffs_sender_facility_id_fkey(name),
       recipient:facilities!handoffs_recipient_facility_id_fkey(name),
       patient:patients!handoffs_patient_id_fkey(local_reference),
-      versions:handoff_versions(id,version_number,referral_reason,clinical_summary,urgency,created_at),
+      versions:handoff_versions(id,version_number,referral_reason,clinical_summary,urgency,created_at,documents(id,file_name,mime_type,file_size,status)),
       acknowledgements(id,handoff_version_id,acknowledged_at)`)
     .or(`sender_facility_id.eq.${facilityId},recipient_facility_id.eq.${facilityId}`)
     .order("created_at", { ascending: false }).limit(100);
