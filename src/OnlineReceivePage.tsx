@@ -29,7 +29,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
   const [error, setError] = useState("");
   const [assurance, setAssurance] = useState("");
   const [grantToken, setGrantToken] = useState("");
-  const [receipt, setReceipt] = useState<{ acknowledged_at: string; assurance: string } | null>(null);
+  const [receipt, setReceipt] = useState<{ acknowledged_at: string; assurance: string } | null>(null);\n  const [receiverName, setReceiverName] = useState("");\n  const [receiverRole, setReceiverRole] = useState("");\n  const [receiverFacility, setReceiverFacility] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -76,7 +76,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
     setBusy(true);
     setError("");
     const { data, error } = await supabase.functions.invoke("resolve-handoff-transfer", {
-      body: { action: "acknowledge", locator, grant_token: grantToken },
+      body: { action: "acknowledge", locator, grant_token: grantToken, receiver_name: receiverName, receiver_role: receiverRole, receiver_facility: receiverFacility },
     });
     setBusy(false);
     if (error || data?.error) {
@@ -128,6 +128,12 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
             </div> : <div>
               <h2 className="font-extrabold">Acknowledge receipt</h2>
               <p className="mt-1 text-xs leading-5 text-slate-500">Confirm that this exact version reached your receiving workflow. This does not mean the referral was clinically accepted.</p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div><label className="label">Your name (optional)</label><input className="field" value={receiverName} onChange={e => setReceiverName(e.target.value)} maxLength={120} placeholder="Name"/></div>
+                <div><label className="label">Your role (optional)</label><input className="field" value={receiverRole} onChange={e => setReceiverRole(e.target.value)} maxLength={80} placeholder="Clinician, nurse, records officer…"/></div>
+                <div className="sm:col-span-2"><label className="label">Receiving facility (optional)</label><input className="field" value={receiverFacility} onChange={e => setReceiverFacility(e.target.value)} maxLength={180} placeholder="Facility name"/></div>
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-slate-400">These details are self-reported and recorded for the handoff audit trail. They are not independent identity or licence verification.</p>
               <button className="btn-primary mt-3 w-full" disabled={busy} onClick={acknowledge}>{busy ? "Recording receipt…" : "Acknowledge version " + packet.handoff.version}</button>
             </div>}
           </div>
@@ -149,7 +155,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
       <section className="panel mt-6 p-5 sm:p-7">
         <div className="flex items-center gap-2"><ShieldCheck className="text-brand-600"/><span className="text-xs font-bold uppercase tracking-widest text-brand-600">Online secure receiving</span></div>
         <h1 className="mt-2 text-2xl font-extrabold">Review incoming handoff</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-500">The QR identifies a transfer but does not unlock the patient record. Review the limited preview, then enter the separate passcode.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-500">The QR identifies a transfer but does not unlock the patient record. No account is required: review the limited preview, enter the separate PIN, then open the handoff.</p>
         {error && <div className="mt-4 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-xs leading-5 text-red-700"><AlertCircle size={15} className="mt-0.5 shrink-0"/>{error}</div>}
         {preview ? <>
           <div className="mt-5 rounded-xl border border-slate-200 p-4">
@@ -164,8 +170,8 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
             <p className="mt-4 rounded-lg bg-slate-50 p-3 text-[11px] leading-5 text-slate-600">Patient identity and source documents are hidden at this stage. {preview.identity_assurance}</p>
           </div>
           <div className="mt-5">
-            <label className="label">Separate transfer passcode</label>
-            <input className="field text-center font-mono text-lg tracking-[.15em]" autoComplete="one-time-code" value={passcode} onChange={e => setPasscode(e.target.value.toUpperCase())} placeholder="Enter 12-character passcode" maxLength={12}/>
+            <label className="label">One-time transfer PIN</label>
+            <input className="field text-center font-mono text-lg tracking-[.15em]" autoComplete="one-time-code" value={passcode} onChange={e => setPasscode(e.target.value.toUpperCase())} placeholder="Enter 12-character PIN" maxLength={12}/>
             <button className="btn-primary mt-3 w-full inline-flex items-center justify-center gap-2" disabled={busy || passcode.trim().length < 12} onClick={unlock}>
               {busy ? <Loader2 size={15} className="animate-spin"/> : <KeyRound size={15}/>}
               {busy ? "Verifying and opening…" : "Verify and open full handoff"}
