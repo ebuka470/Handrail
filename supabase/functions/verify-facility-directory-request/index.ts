@@ -85,6 +85,32 @@ Deno.serve(async (req: Request) => {
     const evidence: Record<string, unknown>[] = [];
     const errors: string[] = [];
 
+    // GRID3 Nigeria public ArcGIS Feature Service (v2.0; 2024). Search by facility name.
+    try {
+      const sqlName = request.facility_name.replace(/'/g, "''").slice(0, 70);
+      const params = new URLSearchParams({
+        where: `UPPER(facility_name) LIKE UPPER('%${sqlName}%')`,
+        outFields: "OBJECTID,globalid,nhfr_uid,nhfr_facility_code,state,lga,facility_name,ownership,ownership_type,facility_level,facility_level_option,last_updated",
+        returnGeometry: "false", resultRecordCount: "100", f: "json",
+      });
+      const url = "https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services/GRID3_NGA_health_facilities_v2_0/FeatureServer/0/query";
+      const response = await fetch(`${url}?${params.toString()}`, { signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error(`GRID3 ArcGIS HTTP ${response.status}`);
+      const payload = await response.json();
+      if (payload.error) throw new Error("GRID3 ArcGIS query returned an error");
+      const rows = (payload.features ?? []).map((feature: any) => ({
+        ...feature.attributes,
+        name: feature.attributes?.facility_name,
+        city: feature.attributes?.lga,
+        state: feature.attributes?.state,
+        id: feature.attributes?.nhfr_facility_code ?? feature.attributes?.nhfr_uid ?? feature.attributes?.globalid ?? feature.attributes?.OBJECTID,
+        facility_type: feature.attributes?.facility_level_option ?? feature.attributes?.facility_level,
+        source_url: `https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services/GRID3_NGA_health_facilities_v2_0/FeatureServer/0`,
+      }));
+      evidence.push(...matchPublicFacilities(rows, target, "GRID3 Nigeria Health Facilities v2.0")
+        .map((m) => ({ ...m, source_url: "https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services/GRID3_NGA_health_facilities_v2_0/FeatureServer/0" })));
+    } catch (error) { errors.push(error instanceof Error ? error.message : "GRID3 lookup failed"); }
+
     // HDX-hosted Nigeria facility CSV (CC BY 4.0; historical public dataset).
     try {
       const url = "https://data.humdata.org/dataset/3b4a119a-309c-4d3f-900f-18a1f6ca2dfa/resource/4658aa59-0554-4fac-8473-377da4b7a0e9/download/nigeriahealthfacilities.csv";
@@ -155,7 +181,7 @@ Deno.serve(async (req: Request) => {
     await admin.from("audit_events").insert({
       actor_id: user.id, facility_id: request.requesting_facility_id,
       event_type: unique.length ? "facility.public_registry_candidates_found" : "facility.public_registry_no_candidate",
-      event_data: { request_id: requestId, candidate_count: unique.length, sources: ["HDX", "OpenStreetMap"], official_registry_reason: reason },
+      event_data: { request_id: requestId, candidate_count: unique.length, sources: ["GRID3", "HDX", "OpenStreetMap"], official_registry_reason: reason },
     });
     return json({
       registry_status: status, candidates: unique,
