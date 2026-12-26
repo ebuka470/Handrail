@@ -195,10 +195,10 @@ function App(){
         {notice&&<div className={`mb-5 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${notice.kind==="error"?"border-red-200 bg-red-50 text-red-700":"border-emerald-200 bg-emerald-50 text-emerald-800"}`}><span className="flex-1">{notice.text}</span><button onClick={()=>setNotice(null)}><X size={16}/></button></div>}
         {pathId&&currentHandoff?<Progress status={currentHandoff.status}/>:null}
         {pathId&&currentHandoff?<HandoffDetail handoff={currentHandoff} facility={facility} online={online} onBack={()=>navigate("/handoffs")} onNotice={setNotice} onRefresh={refresh}/>:null}
-        {!pathId&&section==="overview"?<Overview facility={facility} counts={counts} handoffs={handoffs} onNavigate={s=>{setSection(s);navigate("/"+(s==="overview"?"":s))}} onSelect={h=>navigate("/handoffs/"+h.id)}/>:null}
+        {!pathId&&location.pathname==="/"&&section==="overview"?<Overview facility={facility} counts={counts} handoffs={handoffs} onNavigate={s=>{setSection(s);navigate("/"+(s==="overview"?"":s))}} onSelect={h=>navigate("/handoffs/"+h.id)}/>:null}
         {!pathId&&location.pathname!=="/new-handoff"&&["received","sent","handoffs"].includes(section)?<HandoffList section={section} facility={facility} handoffs={filtered} search={search} setSearch={setSearch} onSelect={h=>navigate("/handoffs/"+h.id)} onNew={()=>navigate("/new-handoff")}/>:null}
-                {!pathId&&section==="patients"?<PatientList patients={patients} onCreate={createPatient} busy={busy}/>:null}
-        {!pathId&&section==="facility"?<FacilityAdmin facility={facility} userId={user.id} onNotice={setNotice}/>:null}
+                {!pathId&&location.pathname==="/patients"&&section==="patients"?<PatientList patients={patients} onCreate={createPatient} busy={busy}/>:null}
+        {!pathId&&location.pathname==="/facility"&&section==="facility"?<FacilityAdmin facility={facility} userId={user.id} onNotice={setNotice}/>:null}
         {location.pathname==="/new-handoff"?<NewHandoff patients={patients} currentFacility={facility} onCreate={createHandoff} busy={busy}/>:null}
         {pathId&&!currentHandoff?<div className="panel p-8 text-center"><p className="font-semibold">Handoff not found in this facility.</p><button className="btn-secondary mt-4" onClick={()=>navigate("/handoffs")}>Back to handoffs</button></div>:null}
       </main>
