@@ -27,7 +27,7 @@ Deno.serve(async (req: Request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
-  const model = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash";
+  const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
   if (!url || !anonKey || !serviceKey) return reply(503, { error: "AI service is not configured." });
   if (!geminiKey) return reply(503, { error: "AI handoff intelligence is not configured yet." });
 
