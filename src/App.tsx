@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import {
   Activity, AlertTriangle, ArrowLeft, ArrowRight, Bell, Check, CheckCircle2,
-  ChevronDown, ChevronRight, CircleHelp, Clock3, Cloud, FilePlus2, FileText,
-  Filter, HeartPulse, Home, Inbox, KeyRound, LockKeyhole, Menu, MessageCircle,
+  ChevronDown, ChevronRight, Clock3, Cloud, FilePlus2, FileText,
+  Filter, Home, Inbox, KeyRound, LockKeyhole, MessageCircle,
   MoreHorizontal, Plus, QrCode, Search, Send, Settings, ShieldCheck, Smartphone,
-  Stethoscope, Users, Wifi, WifiOff, X
+  Users, WifiOff, X
 } from "lucide-react";
 
 type Page = "overview" | "handoffs" | "create" | "detail" | "receive" | "followups" | "facility" | "settings" | "portal";
@@ -30,10 +30,8 @@ function App(){
   const [filter,setFilter]=useState("All");
   const [query,setQuery]=useState("");
   const [notice,setNotice]=useState("");
-  const [tab,setTab]=useState("Summary");
   const [draft,setDraft]=useState({patient:"",destination:"",reason:"",summary:"",allergies:"",medications:"",urgency:"Routine"});
-  const [online,setOnline]=useState(navigator.onLine);
-  const [menu,setMenu]=useState(false);
+  const online=navigator.onLine;
   const rows=useMemo(()=>demoRows.filter(r=>(filter==="All"||r.direction===filter)&&(`${r.id} ${r.patient} ${r.destination}`.toLowerCase().includes(query.toLowerCase()))),[filter,query]);
   const go=(p:Page)=>{setPage(p);setNotice("");};
   const save=()=>setNotice("Draft saved on this device. Connect an authorized facility account to synchronize it.");
@@ -44,7 +42,7 @@ function App(){
       <div className="nav-caption">WORKSPACE</div>
       <nav>{navItems.map(item=>{const Icon=item.icon;return <button key={item.id} className={`nav-item ${page===item.id||page==="detail"&&item.id==="handoffs"||page==="create"&&item.id==="handoffs"?"selected":""}`} onClick={()=>go(item.id)}><Icon size={18}/><span>{item.label}</span>{item.id==="followups"&&<i>3</i>}</button>})}</nav>
       <button className="new-handoff" onClick={()=>{setStep(0);go("create")}}><Plus size={17}/> New handoff</button>
-      <div className="sidebar-bottom"><div className="trust-card"><ShieldCheck size={17}/><div><b>Protected workspace</b><small>Access is role controlled</small></div></div><button className="profile-button" onClick={()=>setMenu(!menu)}><div className="profile-avatar">AO</div><div><b>Alex Okafor</b><small>Clinician · Riverside</small></div><MoreHorizontal size={18}/></button></div>
+      <div className="sidebar-bottom"><div className="trust-card"><ShieldCheck size={17}/><div><b>Protected workspace</b><small>Access is role controlled</small></div></div><button className="profile-button" onClick={()=>setNotice("Staff profile menu is a UI placeholder.")}><div className="profile-avatar">AO</div><div><b>Alex Okafor</b><small>Clinician · Riverside</small></div><MoreHorizontal size={18}/></button></div>
     </aside>
     <main className="main-area">
       <header className="topbar"><div className="mobile-brand"><div className="brand-symbol">H</div><b>Handrail</b></div><div className="breadcrumbs">Riverside Health Centre <ChevronRight size={14}/><b>{page==="overview"?"Overview":page==="create"?"New handoff":page==="detail"?"Handoff detail":page==="handoffs"?"Handoffs":page==="receive"?"Receive transfer":page==="followups"?"Follow-ups":page==="facility"?"Facility management":page==="portal"?"Patient portal":"Settings"}</b></div><div className="top-actions"><span className={online?"sync-pill":"sync-pill sync-off"}><span className="sync-dot"/>{online?"SYNCED":"OFFLINE · 2 QUEUED"}</span><button className="icon-button" aria-label="Notifications" onClick={()=>go("followups")}><Bell size={18}/><i/></button><button className="top-user" onClick={()=>setMenu(!menu)}>AO <ChevronDown size={13}/></button></div></header>
