@@ -45,9 +45,9 @@ jobs:
         with:
           ref: main
           path: main-source
-      - name: Install main branch dependencies
+      - name: Install main branch dependencies (main has no lockfile)
         working-directory: main-source
-        run: npm ci
+        run: npm install --no-package-lock
       - name: Configure main preview routing
         working-directory: main-source
         run: |
