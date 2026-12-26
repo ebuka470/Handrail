@@ -23,6 +23,7 @@ function App(){
   const [loading,setLoading]=useState(true);
   const [facility,setFacility]=useState<Facility|null>(null);
   const [facilities,setFacilities]=useState<Facility[]>([]);
+  const [membershipRoles,setMembershipRoles]=useState<Record<string,string>>({});
   const [section,setSection]=useState("overview");
   const [handoffs,setHandoffs]=useState<Handoff[]>([]);
   const [patients,setPatients]=useState<Patient[]>([]);
@@ -60,12 +61,13 @@ function App(){
     if(!user||!supabase)return;
     let alive=true;
     (async()=>{
-      const {data:members,error}=await supabase.from("facility_memberships").select("facility_id,facilities(id,name,facility_type,city,state)").eq("user_id",user.id).eq("active",true);
+      const {data:members,error}=await supabase.from("facility_memberships").select("facility_id,role,facilities(id,name,facility_type,city,state)").eq("user_id",user.id).eq("active",true);
       if(!alive)return;
       setLoadedFor(user.id);
       if(error){setNotice({kind:"error",text:error.message});return}
       const list=(members??[]).map((m:any)=>Array.isArray(m.facilities)?m.facilities[0]:m.facilities).filter(Boolean) as Facility[];
       setFacilities(list);
+      setMembershipRoles(Object.fromEntries((members??[]).map((m:any)=>[m.facility_id,m.role])));
       setFacility(list[0]??null);
       setLoading(false);
     })();
@@ -118,7 +120,7 @@ function App(){
     setBusy(false);
     if(error){setNotice({kind:"error",text:error.message});return}
     const {data:row}=await supabase.from("facilities").select("id,name,facility_type,city,state").eq("id",id).single();
-    if(row){setFacility(row as Facility);setFacilities([row as Facility]);setNotice({kind:"success",text:"Facility profile created."})}
+    if(row){setFacility(row as Facility);setFacilities([row as Facility]);setMembershipRoles(current=>({...current,[row.id]:"owner"}));setNotice({kind:"success",text:"Facility profile created."})}
   }
   async function createPatient(data:Record<string,string>){
     if(!supabase||!facility||!user)return;setBusy(true);
@@ -147,6 +149,8 @@ function App(){
   const inviteToken=new URLSearchParams(location.hash.replace(/^#/,"")).get("invite") || new URLSearchParams(location.search).get("invite");
   if(inviteToken)return <InviteAcceptScreen token={inviteToken}/>;
   if(!facility)return <FacilitySetup onCreate={createFacility} busy={busy} email={user.email??""} onSignOut={signOut}/>;
+
+  const canRequestFacility=["owner","admin"].includes(membershipRoles[facility.id]??"");
 
   const nav=[
     {id:"overview",label:"Overview",icon:LayoutDashboard},
@@ -197,7 +201,7 @@ function App(){
         {!pathId&&["received","sent","handoffs"].includes(section)?<HandoffList section={section} facility={facility} handoffs={filtered} search={search} setSearch={setSearch} onSelect={h=>navigate("/handoffs/"+h.id)} onNew={()=>navigate("/new-handoff")}/>:null}
                 {!pathId&&section==="patients"?<PatientList patients={patients} onCreate={createPatient} busy={busy}/>:null}
         {!pathId&&section==="facility"?<FacilityAdmin facility={facility} userId={user.id} onNotice={setNotice}/>:null}
-        {location.pathname==="/new-handoff"?<NewHandoff patients={patients} currentFacility={facility} onCreate={createHandoff} busy={busy}/>:null}
+        {location.pathname==="/new-handoff"?<NewHandoff patients={patients} currentFacility={facility} onCreate={createHandoff} busy={busy} canRequestFacility={canRequestFacility}/>:null}
         {pathId&&!currentHandoff?<div className="panel p-8 text-center"><p className="font-semibold">Handoff not found in this facility.</p><button className="btn-secondary mt-4" onClick={()=>navigate("/handoffs")}>Back to handoffs</button></div>:null}
       </main>
       <nav className="mobile-nav fixed bottom-0 left-0 right-0 z-30 justify-around border-t border-slate-200 bg-white px-2 pb-[max(10px,env(safe-area-inset-bottom))] pt-2">
@@ -287,7 +291,7 @@ function PatientList({patients,onCreate,busy}:{patients:Patient[];onCreate:(d:Re
  {open&&<form onSubmit={e=>{e.preventDefault();onCreate(form);setOpen(false);setForm({given_name:"",family_name:"",date_of_birth:"",sex:"",local_reference:"",phone:""})}} className="panel mb-5 p-5"><h2 className="font-bold">New patient record</h2><p className="mt-1 text-xs text-slate-400">Use synthetic records in demo environments.</p><div className="mt-4 grid gap-3 sm:grid-cols-2">{([["given_name","Given name"],["family_name","Family name"],["local_reference","Local reference"],["phone","Phone"]] as const).map(([k,l])=><div key={k}><label className="label">{l}{k.includes("name")?" *":""}</label><input className="field" required={k.includes("name")} value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/></div>)}<div><label className="label">Date of birth</label><input className="field" type="date" value={form.date_of_birth} onChange={e=>setForm({...form,date_of_birth:e.target.value})}/></div><div><label className="label">Sex (optional)</label><select className="field" value={form.sex} onChange={e=>setForm({...form,sex:e.target.value})}><option value="">Not recorded</option><option value="female">Female</option><option value="male">Male</option><option value="intersex">Intersex</option><option value="unknown">Unknown</option></select></div></div><div className="mt-4 flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={()=>setOpen(false)}>Cancel</button><button className="btn-primary" disabled={busy}>Save patient</button></div></form>}
  <div className="panel p-4 sm:p-5"><div className="relative"><Search className="absolute left-3 top-3 text-slate-400" size={17}/><input className="field pl-10" value={q} onChange={e=>setQ(e.target.value)} placeholder="Find a patient…"/></div>{shown.length?<div className="mt-4 divide-y divide-slate-100">{shown.map(p=><div key={p.id} className="flex items-center gap-3 py-3"><div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-600">{initials(p.given_name+" "+p.family_name)}</div><div className="flex-1"><div className="text-sm font-bold">{p.given_name} {p.family_name}</div><div className="mt-1 text-xs text-slate-400">{p.local_reference||"No local reference"} · DOB {fmtDate(p.date_of_birth)}</div></div><span className="text-[10px] font-semibold text-slate-400">Facility record</span></div>)}</div>:<EmptyState title="No patient records" text="Add a patient before creating a referral handoff."/>}</div></>
 }
-function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[];currentFacility:Facility;onCreate:(d:Record<string,string>)=>void;busy:boolean}){
+function NewHandoff({patients,currentFacility,onCreate,busy,canRequestFacility}:{patients:Patient[];currentFacility:Facility;onCreate:(d:Record<string,string>)=>void;busy:boolean;canRequestFacility:boolean}){
  const [destinations,setDestinations]=useState<Facility[]>([]);
  const [directoryQuery,setDirectoryQuery]=useState("");
  const [directoryCity,setDirectoryCity]=useState("");
@@ -296,6 +300,13 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
  const [searched,setSearched]=useState(false);
  const [directoryError,setDirectoryError]=useState("");
  const [unverifiedCount,setUnverifiedCount]=useState(0);
+ const [showRequest,setShowRequest]=useState(false);
+ const [requestBusy,setRequestBusy]=useState(false);
+ const [requestNotice,setRequestNotice]=useState("");
+ const [verificationRequestId,setVerificationRequestId]=useState("");
+ const [verificationBusy,setVerificationBusy]=useState(false);
+ const [verificationStatus,setVerificationStatus]=useState("");
+ const [requestForm,setRequestForm]=useState({name:"",type:"clinic",city:"",state:""});
  const [form,setForm]=useState({patient_id:"",recipient_facility_id:"",referral_reason:"",clinical_summary:"",history:"",relevant_history:"",medications:"",allergies:"",requested_action:"",urgency:"routine"});
  async function searchDirectory(){
   if(!supabase)return;
@@ -309,6 +320,40 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
   const matches=((data??[]) as Facility[]).filter(f=>f.id!==currentFacility.id);
   setDestinations(matches.filter(f=>f.verification_status==="verified"));
   setUnverifiedCount(matches.filter(f=>f.verification_status!=="verified").length);
+ }
+ async function verifyDirectoryRequest(requestId:string){
+  if(!supabase||!requestId)return;
+  setVerificationBusy(true);setRequestNotice("");
+  const {data,error}=await supabase.functions.invoke("verify-facility-directory-request",{body:{request_id:requestId}});
+  setVerificationBusy(false);
+  if(error){setVerificationStatus("registry_unavailable");setRequestNotice("The listing request is saved, but the official registry check could not complete. It remains unavailable for referrals.");return}
+  const status=String(data?.registry_status??"registry_unavailable");
+  setVerificationStatus(status);
+  const messages:Record<string,string>={
+   awaiting_credentials:"Request saved. Official registry credentials are not configured yet; the facility remains unavailable for referrals.",
+   matched:"The official registry matched this facility. Refresh the directory and select it once it appears as verified.",
+   needs_review:"The registry result needs human review. The facility remains unavailable for referrals until independently verified.",
+   no_match:"No exact official registry match was found. The facility remains unavailable for referrals.",
+   registry_unavailable:"The official registry could not be reached. The request is saved and can be retried."
+  };
+  setRequestNotice(messages[status]??"The request is saved. Verification is pending.");
+  if(status==="matched")await searchDirectory();
+ }
+ async function requestUnlistedFacility(){
+  if(!canRequestFacility){setRequestNotice("Only a facility owner or administrator can request a directory listing.");return}
+  if([requestForm.name,requestForm.city,requestForm.state].some(value=>value.trim().length<2)){setRequestNotice("Enter the facility name, city and state.");return}
+  if(!supabase)return;
+  setRequestBusy(true);setRequestNotice("");
+  const {data:requestId,error}=await supabase.rpc("request_facility_directory_listing",{
+   requesting_facility_id:currentFacility.id,facility_name:requestForm.name.trim(),facility_type:requestForm.type,
+   facility_city:requestForm.city.trim(),facility_state:requestForm.state.trim()
+  });
+  setRequestBusy(false);
+  if(error){setRequestNotice(error.message);return}
+  setVerificationRequestId(String(requestId));
+  setRequestForm({name:"",type:"clinic",city:"",state:""});
+  setShowRequest(false);
+  await verifyDirectoryRequest(String(requestId));
  }
  const set=(k:keyof typeof form,v:string)=>setForm({...form,[k]:v});
  const patient=patients.find(p=>p.id===form.patient_id);
@@ -326,7 +371,16 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
      <button type="button" className="btn-secondary w-full" onClick={searchDirectory} disabled={searching}>{searching?"Searching…":"Search facilities"}</button>
     </div>
     {directoryError&&<p className="text-xs text-red-700">{directoryError}</p>}
-    {searched&&!destinations.length&&<p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">No verified receiving facility matched your search.{unverifiedCount ? " "+unverifiedCount+" matching listing(s) are awaiting independent verification." : ""} A facility administrator must add and verify a destination before clinical referrals can be sent.</p>}
+    {searched&&!destinations.length&&<p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">No verified receiving facility matched your search.{unverifiedCount ? " "+unverifiedCount+" matching listing(s) are awaiting independent verification." : " An owner or administrator can request a one-time official directory check."}</p>}
+    {canRequestFacility&&searched&&!destinations.length&&unverifiedCount===0?<div className="rounded-xl border border-slate-200 p-3">
+      <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-bold">Facility not listed?</p><p className="mt-1 text-xs leading-5 text-slate-500">Request a one-time official directory check. This is facility onboarding, not a step required for every handoff.</p></div><button type="button" className="btn-secondary shrink-0" onClick={()=>setShowRequest(value=>!value)}>{showRequest?"Close":"Request listing"}</button></div>
+      {requestNotice?<div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-700">{requestNotice}{verificationRequestId&&verificationStatus!=="matched"?<button type="button" className="ml-2 font-semibold text-brand-700 underline" disabled={verificationBusy} onClick={()=>verifyDirectoryRequest(verificationRequestId)}>{verificationBusy?"Checking…":"Retry check"}</button>:null}</div>:null}
+      {showRequest?<div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+        <label className="block"><span className="label">Facility name *</span><input className="field" value={requestForm.name} onChange={event=>setRequestForm({...requestForm,name:event.target.value})} maxLength={180}/></label>
+        <div className="grid grid-cols-3 gap-2"><label><span className="label">City *</span><input className="field" value={requestForm.city} onChange={event=>setRequestForm({...requestForm,city:event.target.value})}/></label><label><span className="label">State *</span><input className="field" value={requestForm.state} onChange={event=>setRequestForm({...requestForm,state:event.target.value})}/></label><label><span className="label">Type</span><select className="field" value={requestForm.type} onChange={event=>setRequestForm({...requestForm,type:event.target.value})}><option value="clinic">Clinic</option><option value="hospital">Hospital</option><option value="diagnostic_centre">Diagnostic</option><option value="specialist_centre">Specialist</option><option value="other">Other</option></select></label></div>
+        <button type="button" className="btn-primary w-full" disabled={requestBusy} onClick={requestUnlistedFacility}>{requestBusy?"Submitting…":"Submit & check official directory"}</button>
+      </div>:null}
+    </div>:null}
     <label className="block"><span className="label">Receiving facility <span className="font-normal text-slate-400">· verified destinations</span></span><select className="field" required value={form.recipient_facility_id} onChange={e=>set("recipient_facility_id",e.target.value)}><option value="">Select a verified facility</option>{destinations.map(f=><option key={f.id} value={f.id}>{f.name}{f.city?", "+f.city:""}</option>)}</select></label>
    </section>
    <section className="panel space-y-4 p-5">
