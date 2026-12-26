@@ -58,7 +58,7 @@ export function matchPublicFacilities(rows: Record<string, any>[], target: Regis
     const locationCompatible = (!state || stateScore >= 0.78) && (!city || localityScore >= 0.68);
     const score = nameScore * 0.78 + localityScore * 0.14 + stateScore * 0.08;
     return {
-      source, source_id: pick(row, ["hfr_id", "facility_id", "id", "global_id", "@id", "osm_id", "FID"]) || null,
+      source, source_id: pick(row, ["hfr_id", "facility_id", "nhfr_facility_code", "nhfr_uid", "id", "global_id", "@id", "osm_id", "FID"]) || null,
       name, city: city || null, state: state || null, score: Math.round(score * 100),
       name_score: Math.round(nameScore * 100), location_compatible: locationCompatible,
       functional_status: pick(row, ["functional", "status", "operational", "is_active"]) || null,
