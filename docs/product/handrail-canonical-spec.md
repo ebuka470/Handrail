@@ -21,7 +21,7 @@ Handrail is not an EHR replacement, diagnostic system, treatment recommender, pa
 5. **Handoff intelligence.** AI drafts a concise clinical handoff summary, checks for missing information and flags possible discrepancies. It does not diagnose, prescribe, triage or make transfer decisions.
 6. **Clinician approval.** An authorised clinician reviews the patient details, source records and current handoff version before dispatch.
 7. **Secure transfer.** The sender creates an expiring QR locator and a separate one-time PIN.
-8. **Receiver verification.** The receiver scans the QR, verifies the exact email designated by the sender through a one-time magic link, and enters the PIN.
+8. **Receiver access.** The receiver scans the QR and enters the separate one-time PIN. No receiver email verification or account is required.
 9. **Review and acknowledge.** The receiver opens the full packet and acknowledges receipt. Acknowledgement confirms receipt only, not clinical acceptance or transfer of responsibility.
 10. **Receipt status.** The sender can see whether receipt has been acknowledged.
 
@@ -30,9 +30,8 @@ Handrail is not an EHR replacement, diagnostic system, treatment recommender, pa
 - Sending staff sign in and belong to a sending facility with an assigned role.
 - Facility owners/administrators manage staff access and the synthetic-demo AI governance setting.
 - The receiver does not need a Handrail account, facility profile, facility membership or workspace setup for a transfer.
-- The sender designates the recipient email for each transfer.
-- Email verification proves control of that mailbox only. It does not prove employment, role or professional licensure.
-- Receiver identity claims beyond the verified mailbox are not represented as verified credentials.
+- The receiver does not need an account, email verification or facility membership to open a transfer.
+- The system does not claim to identify or verify the receiving individual or their professional credentials.
 
 ## 4. AI scope
 
@@ -56,11 +55,11 @@ AI output is untrusted draft content until a clinician checks it against the ori
 
 - QR codes contain an opaque transfer locator only.
 - The separate one-time PIN is not embedded in the QR.
-- The receiver must verify the sender-designated email and then enter the PIN.
+- The receiver enters the separate one-time PIN to unlock the handoff.
 - Transfer secrets are hashed, rate-limited, expiring and revocable.
 - Full patient data and source documents remain unavailable before successful verification.
 - Receipt acknowledgement is recorded against the transfer/handoff version.
-- Email + PIN do not independently verify professional credentials.
+- The PIN is the sole receiver access factor; anyone who obtains both the QR locator and PIN may access the transfer until it expires or is revoked. It does not verify professional credentials.
 
 ## 6. Included product surfaces
 
