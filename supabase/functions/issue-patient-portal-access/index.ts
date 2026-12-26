@@ -30,6 +30,6 @@ Deno.serve(async(req:Request)=>{
   }).select("id").single();
   if(saveError||!access)return reply(500,{error:"Could not issue patient access."});
   await admin.from("audit_events").insert({actor_id:user.id,facility_id:facilityId,event_type:"patient.portal_access_issued",event_data:{patient_id:patientId,access_id:access.id,expires_at:expires,consent_basis:basis}});
-  return reply(200,{referral_code:code,access_pin:pin,expires_at:expires,delivery_instruction:"Deliver the referral code and PIN through separate verified channels. This response is shown once."});
+  return reply(200,{access_id:access.id,referral_code:code,access_pin:pin,expires_at:expires,delivery_instruction:"Deliver the referral code and PIN through separate verified channels. This response is shown once."});
  }catch{return reply(500,{error:"Could not issue patient portal access."});}
 });
