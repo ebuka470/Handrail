@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { matchRegistryFacilities } from "./matching.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -9,19 +10,6 @@ const cors = {
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-
-const normalize = (value: unknown) =>
-  String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-
-const pick = (row: Record<string, any>, keys: string[]) => {
-  for (const key of keys) {
-    const value = row[key];
-    if (typeof value === "string" || typeof value === "number") return String(value);
-    if (value && typeof value === "object" && typeof value.name === "string") return value.name;
-  }
-  return "";
-};
 
 const unwrapFacilities = (payload: any): { rows: Record<string, any>[]; paginated: boolean } => {
   const candidates = [
@@ -150,20 +138,9 @@ Deno.serve(async (req: Request) => {
     return json({ registry_status: "registry_unavailable", message: "NHFR response format needs adapter confirmation." }, 202);
   }
 
-  const matches = rows.map((row) => {
-    const name = pick(row, ["facility_name", "name", "facilityName", "facility"]);
-    const city = pick(row, ["city", "lga", "locality", "town", "district"]);
-    const state = pick(row, ["state_name", "state", "stateName"]);
-    const id = pick(row, ["hfr_id", "facility_id", "facilityId", "registry_id", "id", "code"]);
-    const activeRaw = row.is_active ?? row.active ?? row.status;
-    const activeText = normalize(activeRaw);
-    const active = activeRaw === true || activeRaw === 1 || ["active", "operational", "functional"].includes(activeText);
-    const inactive = activeRaw === false || activeRaw === 0 || ["inactive", "closed", "decommissioned", "non operational"].includes(activeText);
-    const exact = normalize(name) === normalize(request.facility_name)
-      && normalize(city) === normalize(request.city)
-      && normalize(state) === normalize(request.state);
-    return { row, name, city, state, id, active, inactive, exact };
-  }).filter((candidate) => candidate.exact);
+  const matches = matchRegistryFacilities(rows, {
+    name: request.facility_name, city: request.city, state: request.state,
+  });
 
   const checkedAt = new Date().toISOString();
   if (paginated || matches.length !== 1 || !matches[0].id || !matches[0].active || matches[0].inactive) {
