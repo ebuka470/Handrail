@@ -290,7 +290,13 @@ export async function issuePatientPortalAccess(input: {
       consent_evidence_reference: input.evidenceReference, expires_in_days: input.expiresInDays ?? 14 }
   });
   if (error) throw error;
-  return data as { referral_code: string; access_pin: string; expires_at: string; delivery_instruction: string };
+  return data as { access_id:string; referral_code: string; access_pin: string; expires_at: string; delivery_instruction: string };
+}
+
+export async function revokePatientPortalAccess(accessId: string) {
+  const { data, error } = await client().functions.invoke("revoke-patient-portal-access", { body: { access_id: accessId } });
+  if (error) throw error;
+  return data;
 }
 
 export async function accessPatientPortal(referralCode: string, accessPin: string) {
