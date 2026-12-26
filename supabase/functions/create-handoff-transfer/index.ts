@@ -51,6 +51,10 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const handoffId = typeof body.handoff_id === "string" ? body.handoff_id : "";
     const expiryHours = [6, 24, 48].includes(Number(body.expires_in_hours)) ? Number(body.expires_in_hours) : 24;
+    const recipientEmail = typeof body.recipient_email === "string" ? body.recipient_email.trim().toLowerCase() : "";
+    if (recipientEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
+      return response(400, { error: "Enter the intended receiver's work email address." });
+    }
     // Every transfer requires an authenticated, active receiving-facility member plus the separate PIN.
     const guestAccessEnabled = false;
     if (!/^[0-9a-f-]{36}$/i.test(handoffId)) return response(400, { error: "A valid handoff_id is required." });
@@ -85,6 +89,7 @@ Deno.serve(async (req: Request) => {
       handoff_version_id: version.id,
       sender_facility_id: handoff.sender_facility_id,
       recipient_facility_id: handoff.recipient_facility_id,
+      recipient_email: recipientEmail,
       locator_hash: await sha256(locator),
       secret_hash: await sha256(salt + ":" + passcode),
       secret_salt: salt,
