@@ -105,7 +105,7 @@ Deno.serve(async (req: Request) => {
       facility_id: handoff.sender_facility_id,
       handoff_id: handoff.id,
       event_type: "handoff.transfer_created",
-      event_data: { transfer_id: transfer.id, version: version.version_number, recipient_access: "authenticated_receiving_facility_member_plus_pin", expires_at: expiresAt },
+      event_data: { transfer_id: transfer.id, version: version.version_number, recipient_access: "verified_sender_designated_email_plus_pin", expires_at: expiresAt },
     });
     return response(200, {
       transfer_id: transfer.id,
@@ -113,7 +113,7 @@ Deno.serve(async (req: Request) => {
       passcode,
       expires_at: expiresAt,
       guest_access_enabled: guestAccessEnabled,
-      recipient_access: "authenticated_receiving_facility_member_plus_pin",
+      recipient_access: "verified_sender_designated_email_plus_pin",
     });
   } catch {
     return response(500, { error: "Could not create the transfer. Try again." });
