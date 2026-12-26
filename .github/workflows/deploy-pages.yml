@@ -1,4 +1,4 @@
-name: Deploy Handrail previews to GitHub Pages
+name: Deploy Handrail previews (redesign + main) to GitHub Pages
 
 on:
   push:
