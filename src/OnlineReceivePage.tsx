@@ -33,9 +33,6 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
   const [assurance, setAssurance] = useState("");
   const [grantToken, setGrantToken] = useState("");
   const [receipt, setReceipt] = useState<{ acknowledged_at: string; assurance: string } | null>(null);
-  const [receiverName, setReceiverName] = useState("");
-  const [receiverRole, setReceiverRole] = useState("");
-  const [receiverFacility, setReceiverFacility] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -127,7 +124,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
     setBusy(true);
     setError("");
     const { data, error } = await supabase.functions.invoke("resolve-handoff-transfer", {
-      body: { action: "acknowledge", locator, grant_token: grantToken, receiver_name: receiverName, receiver_role: receiverRole, receiver_facility: receiverFacility },
+      body: { action: "acknowledge", locator, grant_token: grantToken },
     });
     setBusy(false);
     if (error || data?.error) {
@@ -179,12 +176,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
             </div> : <div>
               <h2 className="font-extrabold">Acknowledge receipt</h2>
               <p className="mt-1 text-xs leading-5 text-slate-500">Confirm that this exact version reached your receiving workflow. This does not mean the referral was clinically accepted.</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <div><label className="label">Your name (optional)</label><input className="field" value={receiverName} onChange={e => setReceiverName(e.target.value)} maxLength={120} placeholder="Name"/></div>
-                <div><label className="label">Your role (optional)</label><input className="field" value={receiverRole} onChange={e => setReceiverRole(e.target.value)} maxLength={80} placeholder="Clinician, nurse, records officer…"/></div>
-                <div className="sm:col-span-2"><label className="label">Receiving facility (optional)</label><input className="field" value={receiverFacility} onChange={e => setReceiverFacility(e.target.value)} maxLength={180} placeholder="Facility name"/></div>
-              </div>
-              <p className="mt-2 text-[10px] leading-4 text-slate-400">These details are self-reported and recorded for the handoff audit trail. They are not independent identity or licence verification.</p>
+              <p className="mt-3 text-xs leading-5 text-slate-500">This records receipt of the handoff version. It does not mean the referral was clinically accepted or transfer of responsibility.</p>
               <button className="btn-primary mt-3 w-full" disabled={busy} onClick={acknowledge}>{busy ? "Recording receipt…" : "Acknowledge version " + packet.handoff.version}</button>
             </div>}
           </div>
@@ -206,7 +198,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
       <section className="panel mt-6 p-5 sm:p-7">
         <div className="flex items-center gap-2"><ShieldCheck className="text-brand-600"/><span className="text-xs font-bold uppercase tracking-widest text-brand-600">Online secure receiving</span></div>
         <h1 className="mt-2 text-2xl font-extrabold">Review incoming handoff</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-500">The QR identifies the transfer but does not unlock patient records. First verify the work email designated by the sender using a secure link, then enter the separate one-time PIN. No facility profile or workspace setup is required.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-500">The QR identifies the transfer but does not unlock patient records. First verify the work email designated by the sender using a secure link, then enter the separate one-time PIN. No Handrail account or facility setup is required.</p>
         {error && <div className="mt-4 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-xs leading-5 text-red-700"><AlertCircle size={15} className="mt-0.5 shrink-0"/>{error}</div>}
         {preview ? <>
           <div className="mt-5 rounded-xl border border-slate-200 p-4">
