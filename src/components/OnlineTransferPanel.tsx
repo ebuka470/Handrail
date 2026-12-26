@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 import type { Handoff } from "../types";
 
 type Notice = { kind: "error" | "success"; text: string };
-type CreatedTransfer = { transfer_id: string; locator: string; passcode: string; expires_at: string; guest_access_enabled: boolean };
+type CreatedTransfer = { transfer_id: string; locator: string; passcode: string; expires_at: string };
 
 export default function OnlineTransferPanel({ handoff, versionNumber, canCreate, onNotice }: {
   handoff: Handoff;
@@ -14,7 +14,6 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
   onNotice: (notice: Notice) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [expires, setExpires] = useState("24");
   const [recipientEmail, setRecipientEmail] = useState("");
   const [created, setCreated] = useState<CreatedTransfer | null>(null);
   const [qr, setQr] = useState("");
@@ -33,7 +32,7 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
     const { data, error } = await supabase.functions.invoke("create-handoff-transfer", {
       body: {
         handoff_id: handoff.id,
-        expires_in_hours: Number(expires),
+        expires_in_hours: 24,
         recipient_email: recipientEmail.trim().toLowerCase(),
         guest_access_enabled: false,
       },
@@ -54,7 +53,6 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
         locator,
         passcode: String(data.passcode),
         expires_at: String(data.expires_at),
-        guest_access_enabled: Boolean(data.guest_access_enabled),
       });
       setQr(image);
       onNotice({ kind: "success", text: "Online transfer created. The passcode is shown once; share it separately from the QR." });
@@ -93,18 +91,12 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
 
   return <section className="panel p-5">
     <div className="flex items-center gap-2"><Link2 size={18} className="text-brand-600"/><h2 className="font-extrabold">Online secure transfer</h2></div>
-    <p className="mt-2 text-xs leading-5 text-slate-500">Designate the receiver’s work email. They verify it through a one-time secure link, then enter the separate PIN. No facility profile or workspace setup is required.</p>
+    <p className="mt-2 text-xs leading-5 text-slate-500">Designate the receiver’s work email. They verify it through a one-time secure link, then enter the separate PIN. No Handrail account or facility setup is required.</p>
     {!canGenerate && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">{versionNumber !== handoff.current_version ? "Only the current version can be transferred." : handoff.status !== "dispatched" ? "Dispatch this handoff after clinician review before creating an online transfer." : "Only the sending facility can create an online transfer."}</p>}
     <label className="mt-4 block"><span className="label">Intended receiver’s work email</span><input className="field" type="email" autoComplete="email" value={recipientEmail} onChange={e=>setRecipientEmail(e.target.value)} maxLength={254} placeholder="receiver@facility.org" required/></label>
-    <div className="mt-4">
-      <label className="label">Link expiry</label>
-      <select className="field" value={expires} onChange={e => setExpires(e.target.value)}>
-        <option value="6">6 hours</option><option value="24">24 hours</option><option value="48">48 hours</option>
-      </select>
-    </div>
     <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-900">
       <p className="font-bold">Verified receiving · email link + PIN</p>
-      <p className="mt-1">The receiver verifies the sender-designated work email through a one-time secure link, then enters the separate PIN. They do not need a facility profile or workspace. Optional name and role details at acknowledgement remain self-reported.</p>
+      <p className="mt-1">The receiver verifies the sender-designated work email through a one-time secure link, then enters the separate PIN. No Handrail account or facility setup is required.</p>
     </div>
     <button className="btn-primary mt-3 w-full inline-flex items-center justify-center gap-2" disabled={!canGenerate || busy} onClick={generate}>
       {busy ? <Loader2 size={15} className="animate-spin"/> : <QrCode size={15}/>}
