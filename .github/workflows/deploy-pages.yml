@@ -53,7 +53,7 @@ jobs:
         run: |
           sed -i 's/<BrowserRouter>/<BrowserRouter basename="\/Handrail\/main">/' src/main.tsx
           sed -i 's|navigator.serviceWorker.register("/sw.js")|navigator.serviceWorker.register("/Handrail/main/sw.js", { scope: "/Handrail/main/" })|' src/main.tsx
-      - name: Build main branch under /main/
+      - name: Build main preview (supports publishable and anon key names)
         working-directory: main-source
         run: npx tsc -b && npx vite build --base=/Handrail/main/ --outDir ../dist/main
         env:
