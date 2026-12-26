@@ -182,6 +182,43 @@ export async function addFollowup(input: {
   if (error) throw error;
 }
 
+
+export type TransferPreview = {
+  status: string;
+  sender_facility: string;
+  recipient_facility: string;
+  referral_type: string;
+  urgency: string;
+  supporting_documents: number;
+  expires_at: string;
+  guest_access_enabled: boolean;
+  identity_assurance: string;
+};
+
+export async function createTransferForHandoff(handoffId: string) {
+  const { data, error } = await client().functions.invoke("create-handoff-transfer", {
+    body: { handoff_id: handoffId, expires_in_hours: 24, guest_access_enabled: false }
+  });
+  if (error) throw error;
+  return data as { transfer_id: string; locator: string; passcode: string; expires_at: string; guest_access_enabled: false };
+}
+
+export async function previewTransfer(locator: string) {
+  const { data, error } = await client().functions.invoke("resolve-handoff-transfer", {
+    body: { action: "preview", locator }
+  });
+  if (error) throw error;
+  return data as TransferPreview;
+}
+
+export async function unlockTransfer(locator: string, passcode: string) {
+  const { data, error } = await client().functions.invoke("resolve-handoff-transfer", {
+    body: { action: "unlock", locator, passcode }
+  });
+  if (error) throw error;
+  return data as { status: "authorized"; grant_token: string; expires_at: string; assurance: string };
+}
+
 export function subscribeWorkspace(facilityId: string, onChange: () => void) {
   const sb = client();
   const channel = sb.channel(`handrail-workspace-${facilityId}`)
