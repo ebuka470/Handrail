@@ -356,7 +356,7 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
   if([requestForm.name,requestForm.city,requestForm.state].some(value=>value.trim().length<2)){setRequestNotice("Enter the facility name, city and state.");return}
   if(!supabase)return;
   setRequestBusy(true);setRequestNotice("");
-  const {data,error}=await supabase.rpc("request_facility_directory_listing",{
+  const {error}=await supabase.rpc("request_facility_directory_listing",{
    requesting_facility_id:currentFacility.id,facility_name:requestForm.name,facility_type:requestForm.type,
    facility_city:requestForm.city,facility_state:requestForm.state,facility_address:requestForm.address||null,
    facility_phone:requestForm.phone||null,request_notes:requestForm.notes||null
