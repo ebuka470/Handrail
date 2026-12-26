@@ -1,0 +1,11 @@
+{
+  "name": "Handrail Clinical Handoffs",
+  "short_name": "Handrail",
+  "description": "Secure, offline-capable clinical handoff coordination.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4F6FA",
+  "theme_color": "#174EA6",
+  "orientation": "any"
+}
