@@ -160,7 +160,7 @@ function App(){
   const pathId=location.pathname.startsWith("/handoffs/")?location.pathname.split("/")[2]:null;
   const currentHandoff=pathId?handoffs.find(h=>h.id===pathId):selected;
   return <div className="app-shell flex min-h-screen bg-canvas">
-    <aside className={`sidebar hidden ${location.pathname==="/new-handoff"?"":"md:flex"} flex-col px-4 py-5">
+    <aside className={`sidebar hidden ${location.pathname==="/new-handoff"?"":"md:flex"} flex-col px-4 py-5`}>
       <Brand/>
       <div className="mt-9 px-2 text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Facility</div>
       <nav className="mt-3 space-y-1">
