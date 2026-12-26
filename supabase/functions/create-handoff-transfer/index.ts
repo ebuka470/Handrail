@@ -51,8 +51,12 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const handoffId = typeof body.handoff_id === "string" ? body.handoff_id : "";
     const expiryHours = [6, 24, 48].includes(Number(body.expires_in_hours)) ? Number(body.expires_in_hours) : 24;
-    // MVP: receiving staff do not need a Handrail account. Access is still protected by
-    // a high-entropy QR locator, a separate one-time passcode, expiry and rate limits.\n    const guestAccessEnabled = true;
+    const recipientEmail = typeof body.recipient_email === "string" ? body.recipient_email.trim().toLowerCase() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail) || recipientEmail.length > 254) {
+      return response(400, { error: "Enter the intended receiver's work email address." });
+    }
+    // The receiver must prove control of the sender-designated email and enter the separate PIN.
+    const guestAccessEnabled = false;
     if (!/^[0-9a-f-]{36}$/i.test(handoffId)) return response(400, { error: "A valid handoff_id is required." });
 
     const { data: handoff, error: handoffError } = await admin.from("handoffs")
@@ -85,6 +89,7 @@ Deno.serve(async (req: Request) => {
       handoff_version_id: version.id,
       sender_facility_id: handoff.sender_facility_id,
       recipient_facility_id: handoff.recipient_facility_id,
+      recipient_email: recipientEmail,
       locator_hash: await sha256(locator),
       secret_hash: await sha256(salt + ":" + passcode),
       secret_salt: salt,
@@ -100,7 +105,7 @@ Deno.serve(async (req: Request) => {
       facility_id: handoff.sender_facility_id,
       handoff_id: handoff.id,
       event_type: "handoff.transfer_created",
-      event_data: { transfer_id: transfer.id, version: version.version_number, guest_access_enabled: guestAccessEnabled, expires_at: expiresAt },
+      event_data: { transfer_id: transfer.id, version: version.version_number, recipient_email_domain: recipientEmail.split("@")[1] ?? null, expires_at: expiresAt },
     });
     return response(200, {
       transfer_id: transfer.id,
@@ -108,7 +113,7 @@ Deno.serve(async (req: Request) => {
       passcode,
       expires_at: expiresAt,
       guest_access_enabled: guestAccessEnabled,
-      recipient_access: guestAccessEnabled ? "passcode_only_guest_allowed" : "authenticated_recipient_facility_member_required",
+      recipient_access: "verified_recipient_email_plus_pin",
     });
   } catch {
     return response(500, { error: "Could not create the transfer. Try again." });
