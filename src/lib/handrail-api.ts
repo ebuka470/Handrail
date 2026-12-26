@@ -20,7 +20,7 @@ export type HandoffRecord = {
   sender: { name: string } | null;
   recipient: { name: string } | null;
   patient: { local_reference: string | null } | null;
-  versions: Array<{ id: string; version_number: number; referral_reason: string; clinical_summary: string | null; urgency: string; created_at: string; documents?: Array<{id:string;file_name:string;mime_type:string;file_size:number;status:string}> }>;
+  versions: Array<{ id: string; version_number: number; referral_reason: string; clinical_summary: string | null; urgency: string; created_at: string; documents?: Array<{id:string;file_name:string;mime_type:string;file_size:number;status:string;storage_path:string;extraction?:{status:string;extracted_data:any}|null}> }>;
   acknowledgements: Array<{ id: string; handoff_version_id: string; acknowledged_at: string }>;
 };
 
@@ -98,7 +98,7 @@ export async function getHandoffs(facilityId: string): Promise<HandoffRecord[]> 
       sender:facilities!handoffs_sender_facility_id_fkey(name),
       recipient:facilities!handoffs_recipient_facility_id_fkey(name),
       patient:patients!handoffs_patient_id_fkey(local_reference),
-      versions:handoff_versions(id,version_number,referral_reason,clinical_summary,urgency,created_at,documents(id,file_name,mime_type,file_size,status)),
+      versions:handoff_versions(id,version_number,referral_reason,clinical_summary,urgency,created_at,documents(id,file_name,mime_type,file_size,status,storage_path,extraction:document_extractions(status,extracted_data))),
       acknowledgements(id,handoff_version_id,acknowledged_at)`)
     .or(`sender_facility_id.eq.${facilityId},recipient_facility_id.eq.${facilityId}`)
     .order("created_at", { ascending: false }).limit(100);
@@ -123,6 +123,7 @@ export async function createAndDispatchHandoff(input: {
   allergies: string;
   medications: string;
   urgency: string;
+  files?: File[];
 }) {
   const sb = client();
   const { data: handoffId, error: createError } = await sb.rpc("create_handoff", {
@@ -139,6 +140,12 @@ export async function createAndDispatchHandoff(input: {
     urgency: input.urgency.toLowerCase()
   });
   if (createError) throw createError;
+  if (input.files?.length) {
+    const { data: version, error: versionError } = await sb.from("handoff_versions")
+      .select("id").eq("handoff_id", handoffId).eq("version_number", 1).single();
+    if (versionError || !version) throw versionError || new Error("Draft version could not be loaded.");
+    for (const file of input.files) await uploadDocumentToVersion(handoffId as string, version.id, file);
+  }
   const { error: approveError } = await sb.rpc("approve_handoff_version", {
     target_handoff: handoffId,
     target_version: 1
@@ -217,6 +224,96 @@ export async function unlockTransfer(locator: string, passcode: string) {
   });
   if (error) throw error;
   return data as { status: "authorized"; grant_token: string; expires_at: string; assurance: string };
+}
+
+
+export type FullTransferPayload = {
+  handoff: { id: string; status: string; version: number };
+  patient: { id: string; given_name: string | null; family_name: string | null; date_of_birth: string | null; sex: string | null; local_reference: string | null };
+  clinical_record: Record<string, unknown>;
+  documents: Array<{id:string;file_name:string;mime_type:string;file_size:number;signed_url:string|null}>;
+  assurance: string;
+  access_expires_at: string;
+};
+
+export async function getFullTransferPayload(locator: string, grantToken: string) {
+  const { data, error } = await client().functions.invoke("resolve-handoff-transfer", {
+    body: { action: "full", locator, grant_token: grantToken }
+  });
+  if (error) throw error;
+  return data as FullTransferPayload;
+}
+
+export async function uploadDocumentToVersion(handoffId: string, versionId: string, file: File) {
+  const safeName = file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-120) || "attachment";
+  const path = `${handoffId}/${versionId}/${crypto.randomUUID()}_${safeName}`;
+  const sb = client();
+  const { error: uploadError } = await sb.storage.from("handoff-documents").upload(path, file, {
+    contentType: file.type, upsert: false, cacheControl: "0"
+  });
+  if (uploadError) throw uploadError;
+  const { data, error } = await sb.functions.invoke("register-handoff-document", {
+    body: { handoff_version_id: versionId, storage_path: path, file_name: file.name, mime_type: file.type, file_size: file.size }
+  });
+  if (error) throw error;
+  return data.document;
+}
+
+export async function downloadHandoffDocument(path: string) {
+  const { data, error } = await client().storage.from("handoff-documents").download(path);
+  if (error) throw error;
+  return data;
+}
+
+export async function extractHandoffDocument(documentId: string) {
+  const { data, error } = await client().functions.invoke("extract-document", { body: { document_id: documentId } });
+  if (error) throw error;
+  return data;
+}
+
+export async function reviewHandoffExtraction(documentId: string, reviewedFields: Record<string, unknown>) {
+  const { error } = await client().rpc("review_document_extraction", {
+    target_document_id: documentId, reviewed_fields: reviewedFields
+  });
+  if (error) throw error;
+}
+
+export async function issuePatientPortalAccess(input: {
+  patientId: string; facilityId: string; consentBasis: "patient_consent"|"guardian_consent"|"legal_authority";
+  evidenceReference: string; expiresInDays?: number;
+}) {
+  const { data, error } = await client().functions.invoke("issue-patient-portal-access", {
+    body: { patient_id: input.patientId, facility_id: input.facilityId, consent_basis: input.consentBasis,
+      consent_evidence_reference: input.evidenceReference, expires_in_days: input.expiresInDays ?? 14 }
+  });
+  if (error) throw error;
+  return data as { referral_code: string; access_pin: string; expires_at: string; delivery_instruction: string };
+}
+
+export async function accessPatientPortal(referralCode: string, accessPin: string) {
+  const { data, error } = await client().functions.invoke("patient-portal-access", {
+    body: { referral_code: referralCode, access_pin: accessPin }
+  });
+  if (error) throw error;
+  return data as { patient: { reference: string; first_name: string|null }; referrals: Array<Record<string, unknown>>; read_only: true; notice: string };
+}
+
+export async function recordPatientAIConsent(input: {
+  patientId: string; facilityId: string; consentBasis: "patient_consent"|"guardian_consent"|"legal_authority"; evidenceReference: string;
+}) {
+  const { data, error } = await client().functions.invoke("record-ai-authorization", {
+    body: { patient_id: input.patientId, facility_id: input.facilityId, consent_basis: input.consentBasis, consent_evidence_reference: input.evidenceReference }
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function configureFacilityAI(input: { facilityId: string; enabled: boolean; approvalReference: string }) {
+  const { data, error } = await client().functions.invoke("configure-ai-governance", {
+    body: { facility_id: input.facilityId, external_ai_enabled: input.enabled, provider: "google", approval_reference: input.approvalReference }
+  });
+  if (error) throw error;
+  return data;
 }
 
 export function subscribeWorkspace(facilityId: string, onChange: () => void) {
