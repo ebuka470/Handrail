@@ -26,8 +26,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install redesigned branch dependencies
-        run: npm ci
+      - name: Install redesigned branch dependencies (branch has no lockfile)
+        run: npm install --no-package-lock
       - name: Verify backend build configuration
         run: |
           test -n "$VITE_SUPABASE_URL" || (echo "Missing VITE_SUPABASE_URL Actions secret" && exit 1)
