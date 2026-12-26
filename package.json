@@ -25,6 +25,7 @@
     "@types/react-dom": "^19.0.0",
     "typescript": "~5.7.2",
     "vite": "^6.0.5",
-    "@types/qrcode": "1.5.5"
+    "@types/qrcode": "1.5.5",
+    "@vitejs/plugin-react": "4.3.4"
   }
 }
