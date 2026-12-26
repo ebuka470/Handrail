@@ -14,7 +14,6 @@ export default function FacilityAdmin({facility,userId,onNotice}:Props){
  const [role,setRole]=useState("clinician");
  const [busy,setBusy]=useState(false);
  const [inviteLink,setInviteLink]=useState("");
- const [verification,setVerification]=useState(facility.verification_status??"unverified");
  const [acceptToken,setAcceptToken]=useState("");
  const [loading,setLoading]=useState(true);
  const isAdmin=myRole==="owner"||myRole==="admin";
@@ -32,8 +31,6 @@ export default function FacilityAdmin({facility,userId,onNotice}:Props){
   const rows=base.map(x=>({...x,profiles:profileMap.get(x.user_id)??null}));
   setMembers(rows);
   setMyRole(rows.find(x=>x.user_id===userId)?.role??"viewer");
-  const {data:facilityRow}=await supabase.from("facilities").select("verification_status").eq("id",facility.id).single();
-  if(facilityRow)setVerification(facilityRow.verification_status);
   setLoading(false);
  }
  useEffect(()=>{load()},[facility.id,userId]);
@@ -58,11 +55,6 @@ export default function FacilityAdmin({facility,userId,onNotice}:Props){
   if(error){onNotice({kind:"error",text:error.message});return}
   onNotice({kind:"success",text:"Facility access removed."});load();
  }
- async function requestVerification(){
-  if(!supabase)return;setBusy(true);const {error}=await supabase.rpc("request_facility_verification",{target_facility:facility.id});setBusy(false);
-  if(error){onNotice({kind:"error",text:error.message});return}
-  setVerification("pending_review");onNotice({kind:"success",text:"Verification request submitted. The facility remains unverified until independently reviewed."});
- }
  async function submitAcceptToken(e:FormEvent){
   e.preventDefault();if(!supabase)return;setBusy(true);
   const {error}=await supabase.rpc("accept_facility_invite",{invite_token:acceptToken.trim()});setBusy(false);
@@ -71,10 +63,7 @@ export default function FacilityAdmin({facility,userId,onNotice}:Props){
  }
  const profile=(m:Member)=>Array.isArray(m.profiles)?m.profiles[0]:m.profiles;
  return <div className="mx-auto max-w-2xl space-y-3">
-  <div><p className="text-[11px] font-bold uppercase tracking-[.16em] text-brand-600">Facility administration</p><h1 className="mt-1 text-3xl font-extrabold text-ink">Facility & Settings</h1><p className="mt-2 text-sm text-slate-500">Manage who can work in this facility and its identity-verification status.</p></div>
-  <section className="panel p-5 sm:p-6">
-   <div className="flex items-start gap-3"><div className="rounded-xl bg-brand-50 p-3 text-brand-700"><Building2 size={20}/></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="font-extrabold">{facility.name}</h2><span className={`status ${verification==="verified"?"status-acknowledged":verification==="pending_review"?"status-received":"status-draft"}`}>{verification.replace("_"," ")}</span></div><p className="mt-1 text-xs text-slate-500">{[facility.city,facility.state].filter(Boolean).join(", ")||"Location not added"} · {facility.facility_type}</p><p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Facility registration does not prove that it represents a real healthcare facility. Destination facilities must be independently verified before clinical referrals can be sent.</p>{isOwner&&verification!=="verified"&&verification!=="pending_review"&&<button className="btn-secondary mt-4" onClick={requestVerification} disabled={busy}><ShieldCheck size={15} className="mr-2 inline"/>Request facility verification</button>}</div></div>
-  </section>
+  <div><p className="text-[11px] font-bold uppercase tracking-[.16em] text-brand-600">Facility administration</p><h1 className="mt-1 text-3xl font-extrabold text-ink">Facility & Settings</h1><p className="mt-2 text-sm text-slate-500">Manage who can access this facility workspace.</p></div>
   <FacilityAIGovernance facilityId={facility.id} canManage={isAdmin} onNotice={onNotice}/>
   <section className="panel p-5 sm:p-6">
    <div className="flex items-center justify-between gap-3"><div><h2 className="font-extrabold">Staff Members</h2><p className="mt-1 text-xs text-slate-500">Membership grants access to this facility’s Handrail records; it does not independently prove clinical licensure.</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{members.length} active</span></div>
