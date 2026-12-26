@@ -29,3 +29,15 @@ h1,h2,h3,.display{font-family:Manrope,sans-serif;letter-spacing:-.035em}
 .muted{color:#738198}
 @media(max-width:800px){.sidebar{display:none}.mobile-nav{display:flex}.main-content{padding:20px 16px 100px!important}.topbar{padding:14px 16px!important}.panel{border-radius:15px}}
 @media(min-width:801px){.mobile-nav{display:none}}
+
+/* mockup styling */
+.panel{border-radius:10px;border:1px solid #d5dbe5;box-shadow:none;background:#fff}
+.field,.btn-primary,.btn-secondary{border-radius:8px}
+.status{text-transform:uppercase;font-weight:700}
+.label{text-transform:none}
+.tabbed{display:flex;flex-direction:column;gap:16px}
+.tabbed>div,.tabbed>aside{display:contents}
+.tabbed [data-tab]{display:none}
+.tab-summary [data-tab=summary],.tab-docs [data-tab=docs],.tab-history [data-tab=history]{display:block}
+.tabbed.tab-share [data-tab=share]{display:flex;flex-direction:column}
+@media(max-width:800px){.main-content .panel{padding:16px}.main-content h1{font-size:1.5rem}}
