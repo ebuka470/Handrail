@@ -198,6 +198,14 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  await admin.from("facilities").update({
+    verification_status: "verified",
+    verification_reviewed_at: checkedAt,
+    verification_note: "Automatically verified against NHFR using an exact facility name, locality and state match.",
+    nhfr_verified_at: checkedAt,
+    nhfr_evidence: registryEvidence,
+  }).eq("id", facilityId);
+
   await admin.from("facility_directory_requests").update({
     registry_status: "matched", registry_facility_id: match.id,
     registry_checked_at: checkedAt, registry_evidence: registryEvidence,
