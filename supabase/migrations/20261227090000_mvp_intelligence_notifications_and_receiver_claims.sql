@@ -65,7 +65,8 @@ create index if not exists notifications_user_unread_idx
 
 alter table public.notifications enable row level security;
 revoke all on public.notifications from public, anon, authenticated;
-grant select, update on public.notifications to authenticated;
+grant select on public.notifications to authenticated;
+grant update (read_at) on public.notifications to authenticated;
 
 create policy "staff read own notifications"
 on public.notifications for select to authenticated
