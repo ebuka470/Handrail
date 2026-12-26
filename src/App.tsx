@@ -63,7 +63,6 @@ function App(){
       if(error){setNotice({kind:"error",text:error.message});return}
       const list=(members??[]).map((m:any)=>Array.isArray(m.facilities)?m.facilities[0]:m.facilities).filter(Boolean) as Facility[];
       setFacilities(list);
-      setMembershipRoles(Object.fromEntries((members??[]).map((m:any)=>[m.facility_id,m.role])));
       setFacility(list[0]??null);
       setLoading(false);
     })();
@@ -93,7 +92,7 @@ function App(){
       setPatients((p.data??[]) as Patient[]);
     })();
     return ()=>{alive=false};
-  },[facility,section,selected,reloadKey]);
+  },[facility,section,reloadKey]);
 
   const refresh=()=>setReloadKey(v=>v+1);
   const filtered=useMemo(()=>handoffs.filter(h=>{
