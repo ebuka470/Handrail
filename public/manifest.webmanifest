@@ -1,7 +1,7 @@
 {
   "name": "Handrail — Clinical Handoffs",
   "short_name": "Handrail",
-  "description": "Offline-capable clinical handoff and referral coordination.",
+  "description": "AI-assisted clinical handoff and patient referral.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
