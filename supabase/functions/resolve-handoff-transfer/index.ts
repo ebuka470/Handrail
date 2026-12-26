@@ -190,6 +190,19 @@ Deno.serve(async (req: Request) => {
         return response(403, { error: "This transfer was revoked or its access grant expired." });
       }
 
+      const receiverName = typeof body.receiver_name === "string" ? body.receiver_name.trim().slice(0, 120) : "";
+      const receiverRole = typeof body.receiver_role === "string" ? body.receiver_role.trim().slice(0, 80) : "";
+      const receiverFacility = typeof body.receiver_facility === "string" ? body.receiver_facility.trim().slice(0, 180) : "";
+      const receiverClaims = {
+        receiver_name: receiverName || null,
+        receiver_role: receiverRole || null,
+        receiver_facility_name: receiverFacility || null,
+        receiver_claimed_at: new Date().toISOString(),
+      };
+      const { error: claimsError } = await admin.from("handoff_transfers")
+        .update(receiverClaims).eq("id", transfer.id);
+      if (claimsError) return response(500, { error: "Could not save the optional receiver details. Please retry." });
+
       const { data: inserted, error: insertError } = await admin.from("acknowledgements").insert({
         handoff_id: transfer.handoff_id,
         handoff_version_id: transfer.handoff_version_id,
@@ -227,7 +240,7 @@ Deno.serve(async (req: Request) => {
         handoff_id: transfer.handoff_id,
         actor_id: transfer.authorized_user_id,
         event_type: "handoff.transfer_acknowledged",
-        event_data: { transfer_id: transfer.id, version: version.version_number, assurance: assuranceLevel },
+        event_data: { transfer_id: transfer.id, version: version.version_number, assurance: assuranceLevel, receiver_name: receiverName || null, receiver_role: receiverRole || null, receiver_facility_name: receiverFacility || null },
       });
       return response(200, {
         status: "acknowledged",
