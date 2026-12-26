@@ -1,4 +1,4 @@
-name: Deploy Handrail to GitHub Pages
+name: Deploy Handrail previews to GitHub Pages
 
 on:
   push:
@@ -20,14 +20,14 @@ jobs:
     environment: github-pages
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
+      - name: Check out redesigned branch
         uses: actions/checkout@v4
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install dependencies
-        run: npm install
+      - name: Install redesigned branch dependencies
+        run: npm ci
       - name: Verify backend build configuration
         run: |
           test -n "$VITE_SUPABASE_URL" || (echo "Missing VITE_SUPABASE_URL Actions secret" && exit 1)
@@ -35,8 +35,27 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-      - name: Build Handrail
+      - name: Build redesigned version at site root
         run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      - name: Check out main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-source
+      - name: Install main branch dependencies
+        working-directory: main-source
+        run: npm ci
+      - name: Configure main preview routing
+        working-directory: main-source
+        run: |
+          sed -i 's/<BrowserRouter>/<BrowserRouter basename="\/Handrail\/main">/' src/main.tsx
+          sed -i 's|navigator.serviceWorker.register("/sw.js")|navigator.serviceWorker.register("/Handrail/main/sw.js", { scope: "/Handrail/main/" })|' src/main.tsx
+      - name: Build main branch under /main/
+        working-directory: main-source
+        run: npx tsc -b && npx vite build --base=/Handrail/main/ --outDir ../dist/main
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
@@ -44,7 +63,7 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Upload Pages artifact
+      - name: Upload combined Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
@@ -56,6 +75,6 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
-      - name: Deploy to GitHub Pages
+      - name: Deploy both versions
         id: deployment
         uses: actions/deploy-pages@v4
