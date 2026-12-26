@@ -11,7 +11,6 @@ export default function FacilityAIGovernance({ facilityId, canManage, onNotice }
 }) {
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
-  const [enabled, setEnabled] = useState(false);
 
   async function configure(external_ai_enabled: boolean) {
     if (!supabase || !canManage) return;
@@ -34,7 +33,6 @@ export default function FacilityAIGovernance({ facilityId, canManage, onNotice }
       onNotice({ kind: "error", text: data?.error || error?.message || "Could not update AI governance." });
       return;
     }
-    setEnabled(external_ai_enabled);
     onNotice({ kind: "success", text: external_ai_enabled ? "External AI processing enabled for this synthetic-data demo facility." : "External AI processing disabled." });
   }
 
@@ -58,6 +56,5 @@ export default function FacilityAIGovernance({ facilityId, canManage, onNotice }
       </div>
       <p className="mt-2 text-[10px] text-slate-400">This screen records the facility-level setting. It does not replace patient-specific authorisation.</p>
     </> : <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">Only facility owners and administrators can change this setting.</p>}
-    <p className="mt-2 text-[10px] text-slate-400">Current session state: {enabled ? "Enabled in this session" : "Not confirmed in this session"}. The backend remains authoritative.</p>
   </section>;
 }
