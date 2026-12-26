@@ -196,3 +196,62 @@ button,input,textarea,select{font:inherit}
   .page-heading h1{font-size:21px!important}
   .mobile-nav button{font-size:9px!important}
 }
+
+
+/* Reference-led Handrail mobile screens */
+.reference-dashboard .page-heading{align-items:center;margin-bottom:18px}
+.reference-dashboard .page-heading h1{font-size:25px;margin:0 0 3px}
+.reference-dashboard .page-heading p{font-size:11px;margin:0}
+.discrepancy-banner{border:1px solid #edc1c2;background:#fff0ef;border-radius:11px;padding:13px;margin:0 0 20px;color:#87383c}
+.discrepancy-banner-title{display:flex;align-items:center;gap:8px;font-size:13px}
+.discrepancy-banner p{font-size:11px;line-height:1.45;margin:7px 0 10px 25px}
+.discrepancy-banner button{margin-left:25px;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:8px;background:#bf4548;color:white;padding:8px 13px;font-size:11px;font-weight:750}
+.reference-section-label{font-size:9px;font-weight:800;letter-spacing:.08em;color:#6b7788;margin:19px 0 9px}
+.reference-action-queue{display:grid;gap:9px}
+.reference-action-queue button{min-height:56px;display:flex;align-items:center;gap:11px;padding:11px 13px;background:#fff;border:1px solid #dce2e9;border-radius:10px;text-align:left;color:#334155}
+.reference-action-queue button>svg:first-child{color:#536477;flex:none}
+.reference-action-queue button b{font-size:12px;flex:1;font-weight:700}
+.reference-action-queue button span{display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:50%;background:#eef1f5;color:#5c6879;font-size:10px;font-weight:750}
+.reference-action-queue button>svg:last-child{color:#8290a2}
+.reference-workflow{display:grid;grid-template-columns:1fr 1fr;background:#fff;border:1px solid #dce2e9;border-radius:10px;padding:13px}
+.reference-workflow>div{display:grid;gap:5px}
+.reference-workflow>div+div{border-left:1px solid #e2e7ed;padding-left:14px}
+.reference-workflow small{font-size:11px;color:#657286}
+.reference-workflow b{font-size:19px;color:#172334}
+.reference-new-handoff{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#245ca8;color:white;border:0;border-radius:12px;padding:13px 16px;font-size:12px;font-weight:750;box-shadow:0 4px 12px rgba(25,77,145,.2);margin:14px 0 20px}
+.reference-list-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}
+.reference-list-heading>b{font-size:14px}
+.reference-list-heading button{display:flex;align-items:center;gap:4px;border:0;background:none;color:#245ca8;font-size:10px;font-weight:750}
+.reference-handoff-list{display:grid;gap:9px}
+.reference-handoff-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;width:100%;padding:13px;background:#fff;border:1px solid #dce2e9;border-radius:11px;text-align:left;color:#263449}
+.reference-handoff-card>div{min-width:0}
+.reference-handoff-card>div b{display:block;font-size:12px;line-height:1.3}
+.reference-handoff-card>div small{display:block;color:#68778a;font-size:10px;margin-top:5px;line-height:1.35}
+.reference-handoff-card>.version-pill{align-self:start;margin:0}
+.reference-handoff-card>.status{grid-column:1/-1}
+.reference-supporting{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.reference-supporting .panel{padding:13px}
+.reference-supporting b{font-size:11px}
+.reference-supporting p{font-size:10px;line-height:1.45;color:#455468;margin:6px 0}
+.reference-supporting small{font-size:9px;color:#758296;line-height:1.4}
+.reference-search{display:flex;align-items:center;gap:9px;width:100%;min-width:0;background:#fff;border:1px solid #d6dde6;border-radius:9px;padding:12px 13px;color:#7b8797;margin:0 0 13px}
+.reference-search input{border:0;outline:0;min-width:0;width:100%;font-size:12px;color:#263449}
+.reference-filter-tabs{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border:1px solid #dce2e9;border-radius:10px;overflow:hidden;margin-bottom:14px}
+.reference-filter-tabs button{border:0;border-bottom:2px solid transparent;background:#fff;color:#536174;padding:12px 8px;font-size:11px;font-weight:650}
+.reference-filter-tabs button.active{color:#245ca8;border-bottom-color:#245ca8}
+.reference-handoffs .page-heading h1{font-size:23px}
+@media(max-width:760px){
+ .reference-dashboard .page-heading{margin-bottom:17px!important}
+ .reference-dashboard .page-heading h1{font-size:25px!important}
+ .reference-dashboard .page-heading p{font-size:10px!important}
+ .reference-dashboard .page-heading .sync-pill{font-size:9px!important;width:auto;height:auto;padding:6px 9px!important;border-radius:20px;display:flex;gap:6px}
+ .reference-dashboard .page-heading .sync-dot{width:7px;height:7px}
+ .reference-new-handoff{position:fixed;z-index:25;right:16px;bottom:82px;margin:0;border-radius:15px;padding:15px 17px;font-size:12px}
+ .reference-supporting{grid-template-columns:1fr}
+ .reference-handoffs .page-heading{align-items:center!important}
+ .reference-handoffs .page-heading>.button-primary{position:static!important;width:auto!important;height:auto!important;padding:9px 11px!important;font-size:10px!important;border-radius:9px!important}
+ .reference-handoffs .page-heading>.button-primary svg{width:15px;height:15px}
+ .reference-handoffs .page-heading h1{font-size:23px!important}
+ .reference-handoffs .page-heading p{font-size:10px!important}
+ .reference-handoff-card{padding:13px!important}
+}
