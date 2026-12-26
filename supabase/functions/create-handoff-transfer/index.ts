@@ -51,7 +51,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const handoffId = typeof body.handoff_id === "string" ? body.handoff_id : "";
     const expiryHours = [6, 24, 48].includes(Number(body.expires_in_hours)) ? Number(body.expires_in_hours) : 24;
-    const guestAccessEnabled = body.guest_access_enabled === true;
+    // MVP: receiving staff do not need a Handrail account. Access is still protected by\n    // a high-entropy QR locator, a separate one-time passcode, expiry and rate limits.\n    const guestAccessEnabled = true;
     if (!/^[0-9a-f-]{36}$/i.test(handoffId)) return response(400, { error: "A valid handoff_id is required." });
 
     const { data: handoff, error: handoffError } = await admin.from("handoffs")
