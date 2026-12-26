@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 type Receipt = {
   id: string;
   acknowledged_at: string;
-  assurance_level: "authenticated_member" | "guest_passcode";
+  assurance_level: string;
   acknowledged_by: string | null;
   facilities?: { name: string } | { name: string }[] | null;
 };
@@ -34,7 +34,7 @@ export default function HandoffReceiptPanel({ handoffId, versionId, versionNumbe
         <div className="flex items-center gap-2 text-sm font-bold text-emerald-800"><CheckCircle2 size={15}/>Acknowledged</div>
         <p className="mt-2 text-xs font-semibold text-emerald-900">{facility?.name ?? "Receiving facility"}</p>
         <p className="mt-1 flex items-center gap-1 text-[11px] text-emerald-800"><Clock3 size={12}/>{new Date(receipt.acknowledged_at).toLocaleString()}</p>
-        <p className="mt-2 text-[11px] leading-5 text-emerald-800">{receipt.assurance_level === "authenticated_member" ? "Authenticated receiving-facility account plus transfer passcode." : "Guest passcode receipt only. Receiver identity and professional status were not verified."}</p>
+        <p className="mt-2 text-[11px] leading-5 text-emerald-800">{receipt.assurance_level === "verified_email_plus_passcode" ? "Sender-designated email verified + separate one-time PIN." : "Receipt recorded. The recorded assurance level is from an earlier transfer flow."}</p>
       </div> : <p className="mt-3 text-xs leading-5 text-slate-500">No receipt has been recorded for version {versionNumber}.</p>}
   </section>;
 }

@@ -260,10 +260,11 @@ Deno.serve(async (req: Request) => {
       if (handoffError || !handoff || handoff.status === "cancelled") {
         return response(409, { error: "The handoff is no longer available for this transfer." });
       }
-      const [{ data: version, error: versionError }, { data: patient, error: patientError }, { data: documents }] = await Promise.all([
+      const [{ data: version, error: versionError }, { data: patient, error: patientError }, { data: documents }, { data: intelligence }] = await Promise.all([
         admin.from("handoff_versions").select("*").eq("id", transfer.handoff_version_id).single(),
         admin.from("patients").select("id,given_name,family_name,date_of_birth,sex,local_reference").eq("id", handoff.patient_id).single(),
         admin.from("documents").select("id,file_name,mime_type,file_size,storage_path").eq("handoff_version_id", transfer.handoff_version_id).eq("status", "available"),
+        admin.from("handoff_intelligence").select("summary").eq("handoff_version_id", transfer.handoff_version_id).maybeSingle(),
       ]);
       if (versionError || patientError || !version || !patient || handoff.current_version !== version.version_number) {
         return response(409, { error: "The handoff version is no longer available for this transfer." });
@@ -299,6 +300,7 @@ Deno.serve(async (req: Request) => {
         patient,
         clinical_record: {
           referral_reason: version.referral_reason,
+          ai_summary: intelligence?.summary ?? null,
           clinical_summary: version.clinical_summary,
           history_of_presenting_illness: version.history_of_presenting_illness,
           relevant_history: version.relevant_history,

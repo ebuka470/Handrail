@@ -55,7 +55,7 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
         expires_at: String(data.expires_at),
       });
       setQr(image);
-      onNotice({ kind: "success", text: "Online transfer created. The passcode is shown once; share it separately from the QR." });
+      onNotice({ kind: "success", text: "Online transfer created. The PIN is shown once; share it separately from the QR." });
     } catch (e) {
       onNotice({ kind: "error", text: e instanceof Error ? e.message : "Could not render the transfer QR." });
     } finally {
@@ -83,9 +83,9 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
     if (!created) return;
     try {
       await navigator.clipboard.writeText(created.passcode);
-      onNotice({ kind: "success", text: "Passcode copied. Send it through a separate channel from the QR." });
+      onNotice({ kind: "success", text: "PIN copied. Send it through a separate channel from the QR." });
     } catch {
-      onNotice({ kind: "error", text: "Clipboard access is unavailable. Select and copy the passcode manually." });
+      onNotice({ kind: "error", text: "Clipboard access is unavailable. Select and copy the PIN manually." });
     }
   }
 
@@ -108,15 +108,15 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
         <p className="mt-2 text-[11px] text-slate-500">QR locator only · no patient details or access passcode</p>
       </div>
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-amber-900"><KeyRound size={15}/>Separate one-time passcode</div>
+        <div className="flex items-center gap-2 text-xs font-bold text-amber-900"><KeyRound size={15}/>Separate one-time PIN</div>
         <p className="mt-2 break-all font-mono text-xl font-extrabold tracking-[.12em] text-amber-950">{created.passcode}</p>
-        <button onClick={copyPasscode} className="btn-secondary mt-2 inline-flex items-center gap-2"><Copy size={14}/>Copy passcode</button>
-        <p className="mt-2 text-[11px] leading-5 text-amber-800">The receiver must verify the designated email and enter this PIN. Share the PIN separately from the QR; it is displayed only once.</p>
+        <button onClick={copyPasscode} className="btn-secondary mt-2 inline-flex items-center gap-2"><Copy size={14}/>Copy PIN</button>
+        <p className="mt-2 text-[11px] leading-5 text-amber-800">The receiver must verify the designated email and enter this PIN. Share it separately from the QR; it is displayed only once.</p>
       </div>
       <button className="btn-secondary w-full border border-red-200 bg-red-50 text-red-700" disabled={busy} onClick={revoke}>Revoke this transfer</button>
       <div className="rounded-lg bg-slate-50 p-3 text-[11px] leading-5 text-slate-600">
         <p className="flex items-center gap-2 font-semibold"><ShieldCheck size={14}/>Access controls</p>
-        <p className="mt-1">Access requires control of the designated email and possession of the separate PIN. This does not independently verify professional licensure.</p>
+        <p className="mt-1">Access requires verification of the designated email and the separate PIN. This does not independently verify professional licensure.</p>
         <p className="mt-1">Expires {new Date(created.expires_at).toLocaleString()}. The access grant lasts 10 minutes after successful verification.</p>
       </div>
     </div>}

@@ -16,18 +16,15 @@ type User = { id:string; email?:string };
 const fmtDate=(value?:string|null)=>value?new Date(value).toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"}):"—";
 const initials=(s:string)=>s.split(" ").filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase();
 const statusLabel=(s:string)=>s.replaceAll("_"," ");
-const errorText=(e:unknown)=>e instanceof Error?e.message:"Something went wrong. Please try again.";
 
 function App(){
   const [user,setUser]=useState<User|null>(null);
   const [loading,setLoading]=useState(true);
   const [facility,setFacility]=useState<Facility|null>(null);
   const [facilities,setFacilities]=useState<Facility[]>([]);
-  const [membershipRoles,setMembershipRoles]=useState<Record<string,string>>({});
   const [section,setSection]=useState("overview");
   const [handoffs,setHandoffs]=useState<Handoff[]>([]);
   const [patients,setPatients]=useState<Patient[]>([]);
-  const [selected,setSelected]=useState<Handoff|null>(null);
   const [search,setSearch]=useState("");
   const [notice,setNotice]=useState<{kind:"error"|"success";text:string}|null>(null);
   const [busy,setBusy]=useState(false);
@@ -66,7 +63,6 @@ function App(){
       if(error){setNotice({kind:"error",text:error.message});return}
       const list=(members??[]).map((m:any)=>Array.isArray(m.facilities)?m.facilities[0]:m.facilities).filter(Boolean) as Facility[];
       setFacilities(list);
-      setMembershipRoles(Object.fromEntries((members??[]).map((m:any)=>[m.facility_id,m.role])));
       setFacility(list[0]??null);
       setLoading(false);
     })();
@@ -96,7 +92,7 @@ function App(){
       setPatients((p.data??[]) as Patient[]);
     })();
     return ()=>{alive=false};
-  },[facility,section,selected,reloadKey]);
+  },[facility,section,reloadKey]);
 
   const refresh=()=>setReloadKey(v=>v+1);
   const filtered=useMemo(()=>handoffs.filter(h=>{
@@ -112,7 +108,7 @@ function App(){
     setBusy(false);
     if(error){setNotice({kind:"error",text:error.message});return}
     const {data:row}=await supabase.from("facilities").select("id,name,facility_type,city,state").eq("id",id).single();
-    if(row){setFacility(row as Facility);setFacilities([row as Facility]);setMembershipRoles(current=>({...current,[row.id]:"owner"}));setNotice({kind:"success",text:"Facility profile created."})}
+    if(row){setFacility(row as Facility);setFacilities([row as Facility]);setNotice({kind:"success",text:"Facility profile created."})}
   }
   async function createPatient(data:Record<string,string>){
     if(!supabase||!facility||!user)return;setBusy(true);
@@ -129,7 +125,7 @@ function App(){
       requested_action:data.requested_action||null,urgency:data.urgency||"routine",observations:{}
     });
     setBusy(false);if(error){setNotice({kind:"error",text:error.message});return}
-    setNotice({kind:"success",text:"Handoff draft created."});setSection("handoffs");setSelected(null);refresh();navigate("/handoffs/"+id);
+    setNotice({kind:"success",text:"Handoff draft created."});setSection("handoffs");refresh();navigate("/handoffs/"+id);
   }
 
   if(location.pathname==="/receive") return <ReceivePage/>;
@@ -150,13 +146,13 @@ function App(){
     {id:"patients",label:"Patients",icon:Users},
   ];
   const pathId=location.pathname.startsWith("/handoffs/")?location.pathname.split("/")[2]:null;
-  const currentHandoff=pathId?handoffs.find(h=>h.id===pathId):selected;
+  const currentHandoff=pathId?handoffs.find(h=>h.id===pathId):null;
   return <div className="app-shell flex min-h-screen bg-canvas">
     <aside className={`sidebar hidden ${location.pathname==="/new-handoff"?"":"md:flex"} flex-col px-4 py-5`}>
       <Brand/>
       <div className="mt-9 px-2 text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Facility</div>
       <nav className="mt-3 space-y-1">
-        {nav.map(n=><button key={n.id} className={`nav-item ${section===n.id&&!pathId?"active":""}`} onClick={()=>{setSection(n.id);navigate(n.id==="overview"?"/":"/"+n.id);setSelected(null)}}><n.icon size={18}/><span className="flex-1">{n.label}</span>{n.count? <span className="rounded-full bg-white px-2 py-0.5 text-[11px]">{n.count}</span>:null}</button>)}
+        {nav.map(n=><button key={n.id} className={`nav-item ${section===n.id&&!pathId?"active":""}`} onClick={()=>{setSection(n.id);navigate(n.id==="overview"?"/":"/"+n.id)}}><n.icon size={18}/><span className="flex-1">{n.label}</span>{n.count? <span className="rounded-full bg-white px-2 py-0.5 text-[11px]">{n.count}</span>:null}</button>)}
       </nav>
       <div className="mt-8 px-2 text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Facility tools</div>
       <nav className="mt-3 space-y-1">
@@ -183,7 +179,7 @@ function App(){
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">{initials(facility.name)}</div>
         </div>
       </header>}
-      <main className="main-content mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 pb-32 md:px-8 md:py-7 md:pb-7">
+      <main className={`main-content mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 pb-32 md:px-8 md:py-7 md:pb-7 ${location.pathname==="/new-handoff"?"composer-screen":""}`}>
         {notice&&<div className={`mb-5 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${notice.kind==="error"?"border-red-200 bg-red-50 text-red-700":"border-emerald-200 bg-emerald-50 text-emerald-800"}`}><span className="flex-1">{notice.text}</span><button onClick={()=>setNotice(null)}><X size={16}/></button></div>}
         {pathId&&currentHandoff?<HandoffDetail handoff={currentHandoff} facility={facility} onBack={()=>navigate("/handoffs")} onNotice={setNotice} onRefresh={refresh}/>:null}
         {!pathId&&location.pathname==="/"&&section==="overview"?<Overview facility={facility} counts={counts} handoffs={handoffs} onNavigate={s=>{setSection(s);navigate("/"+(s==="overview"?"":s))}} onSelect={h=>navigate("/handoffs/"+h.id)}/>:null}
@@ -222,7 +218,7 @@ function AuthScreen(){
  async function forgot(){if(!supabase)return;if(!email){setMsg("Enter your work email first.");return}const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});setMsg(error?error.message:"Check your email for a reset link.")}
  const card="block w-full rounded-xl border border-slate-200 p-4 text-left";
  return <div className="min-h-screen bg-white"><div className="mx-auto max-w-md"><div className="border-b border-slate-200 px-5 py-4"><Brand/></div><div className="px-5 py-6">
-  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Staff portal</p><h1 className="mt-1 text-2xl font-extrabold">{mode==="signin"?"Sign in to your facility":mode==="join"?"Join your facility":"Create your account"}</h1><p className="mt-2 text-sm text-slate-500">Access your clinical handoffs, referrals, and coordination tools.</p>
+  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Staff portal</p><h1 className="mt-1 text-2xl font-extrabold">{mode==="signin"?"Sign in to your facility":mode==="join"?"Join your facility":"Create your account"}</h1><p className="mt-2 text-sm text-slate-500">Access your facility patient records and clinical handoffs.</p>
   <form className="mt-6 space-y-4" onSubmit={submit}>
    {mode==="join"&&<label className="block"><span className="label">Invite code</span><input className="field" required value={code} onChange={e=>setCode(e.target.value)}/></label>}
    {up&&<label className="block"><span className="label">Full name</span><input className="field" required value={name} onChange={e=>setName(e.target.value)}/></label>}
@@ -260,8 +256,6 @@ function Overview({facility,counts,handoffs,onSelect}:{facility:Facility;counts:
   {handoffs.slice(0,3).map(h=><HandoffRow key={h.id} h={h} onClick={()=>onSelect(h)}/>)}
   <Link to="/new-handoff" className="btn-primary fixed bottom-24 right-4 z-20 inline-flex items-center gap-2 shadow-soft md:static"><Plus size={17}/>New Handoff</Link></div>
 }
-function Metric({icon:Icon,label,value,hint,tone}:{icon:any;label:string;value:number;hint:string;tone:string}){const styles:any={blue:"bg-brand-50 text-brand-600",mint:"bg-emerald-50 text-emerald-700",green:"bg-teal-50 text-teal-700",amber:"bg-amber-50 text-amber-700"};return <div className="panel p-5"><div className="flex items-center justify-between"><span className="text-xs font-semibold text-slate-500">{label}</span><span className={`rounded-xl p-2.5 ${styles[tone]}`}><Icon size={18}/></span></div><div className="mt-4 text-3xl font-extrabold text-ink">{value}</div><p className="mt-1 text-[11px] text-slate-400">{hint}</p></div>}
-function ActionCard({icon:Icon,title,text,onClick}:{icon:any;title:string;text:string;onClick?:()=>void}){return <button disabled={!onClick} onClick={onClick} className="flex w-full items-start gap-3 rounded-xl border border-slate-100 p-3.5 text-left transition hover:border-brand-100 hover:bg-brand-50/50 disabled:cursor-default"><span className="rounded-lg bg-slate-100 p-2 text-slate-600"><Icon size={17}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-ink">{title}</span><span className="mt-1 block text-xs leading-5 text-slate-500">{text}</span></span>{onClick&&<ArrowRight size={15} className="mt-1 text-slate-400"/>}</button>}
 function HandoffRow({h,onClick}:{h:Handoff;onClick:()=>void}){const patient=h.patient?h.patient.given_name+" "+h.patient.family_name:"Patient record";return <button onClick={onClick} className="panel block w-full p-4 text-left"><span className="flex justify-between gap-2"><b>{patient}</b><span className="rounded-full bg-slate-100 px-2 text-xs">v{h.current_version}</span></span><span className="my-2 block text-sm text-slate-500">{h.recipient?.name?"To: "+h.recipient.name+" · ":""}{new Date(h.created_at).toLocaleDateString()}</span><Status value={h.status}/></button>}
 function Status({value}:{value:string}){return <span className={`status status-${value}`}>{value==="acknowledged"?<Check size={11}/>:value==="dispatched"?<ArrowUpRight size={11}/>:null}{statusLabel(value)}</span>}
 function EmptyState({title,text,action}:{title:string;text:string;action?:React.ReactNode}){return <div className="flex flex-col items-center py-12 text-center"><div className="rounded-2xl bg-slate-50 p-4 text-slate-400"><ClipboardList size={24}/></div><h3 className="mt-4 font-bold text-ink">{title}</h3><p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">{text}</p>{action&&<div className="mt-4">{action}</div>}</div>}
@@ -287,7 +281,7 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
  const [searching,setSearching]=useState(false);
  const [searched,setSearched]=useState(false);
  const [directoryError,setDirectoryError]=useState("");
- const [form,setForm]=useState({patient_id:"",recipient_facility_id:"",referral_reason:"",clinical_summary:"",history:"",relevant_history:"",medications:"",allergies:"",requested_action:"",urgency:"routine"});
+ const [form,setForm]=useState({patient_id:"",recipient_facility_id:"",referral_reason:""});
  async function searchDirectory(){
   if(!supabase)return;
   if(directoryQuery.trim().length<2){setDirectoryError("Enter at least two characters to search.");return}
@@ -300,42 +294,39 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
   const matches=((data??[]) as Facility[]).filter(f=>f.id!==currentFacility.id);
   setDestinations(matches.filter(f=>f.verification_status==="verified"));
  }
- const set=(k:keyof typeof form,v:string)=>setForm({...form,[k]:v});
+ const set=(k:keyof typeof form,v:string)=>setForm(current=>({...current,[k]:v}));
  const patient=patients.find(p=>p.id===form.patient_id);
- const area=(k:keyof typeof form,label:string,required=false)=><label className="block"><span className="label">{label}</span><textarea className="field min-h-[72px]" required={required} value={form[k]} onChange={e=>set(k,e.target.value)}/></label>;
- return <div className="mx-auto max-w-2xl space-y-4">
-  <div className="flex items-center gap-3"><Link to="/handoffs" aria-label="Back to handoffs" className="text-xl">←</Link><div><h1 className="text-xl font-extrabold">New Handoff</h1><p className="text-xs text-slate-500">Create the draft, then add source records and review the AI-assisted handoff before dispatch.</p></div></div>
+ return <div className="mx-auto max-w-2xl space-y-5">
+  <div className="flex items-center gap-3">
+   <Link to="/handoffs" aria-label="Back to handoffs" className="rounded-lg p-2 text-brand-600 hover:bg-brand-50"><ArrowLeft size={19}/></Link>
+   <div><p className="text-[11px] font-bold uppercase tracking-[.14em] text-brand-600">New clinical handoff</p><h1 className="text-2xl font-extrabold">Create handoff</h1></div>
+  </div>
+  <p className="text-sm leading-6 text-slate-500">Choose the patient and receiving facility, then add the source records. Handrail will extract the information and prepare the handoff for clinician review.</p>
   <form className="space-y-4" onSubmit={e=>{e.preventDefault();onCreate(form)}}>
-   <section className="panel space-y-4 p-5">
-    <div><h2 className="font-extrabold">Patient & destination</h2><p className="mt-1 text-xs text-slate-500">Select the patient and receiving facility.</p></div>
-    <label className="block"><span className="label">Patient</span><select className="field" required value={form.patient_id} onChange={e=>set("patient_id",e.target.value)}><option value="">Select patient</option>{patients.map(p=><option key={p.id} value={p.id}>{p.given_name} {p.family_name}</option>)}</select></label>
-    <Link to="/patients" className="block text-sm font-semibold text-brand-600">+ Add a new patient</Link>
-    <div className="space-y-2">
-     <label className="block"><span className="label">Find receiving facility</span><input className="field" value={directoryQuery} onChange={e=>setDirectoryQuery(e.target.value)} placeholder="Facility name"/></label>
-     <div className="grid grid-cols-2 gap-2"><label><span className="label">City (optional)</span><input className="field" value={directoryCity} onChange={e=>setDirectoryCity(e.target.value)}/></label><label><span className="label">State (optional)</span><input className="field" value={directoryState} onChange={e=>setDirectoryState(e.target.value)}/></label></div>
-     <button type="button" className="btn-secondary w-full" onClick={searchDirectory} disabled={searching}>{searching?"Searching…":"Search facilities"}</button>
-    </div>
-    {directoryError&&<p className="text-xs text-red-700">{directoryError}</p>}
-    {searched&&!destinations.length&&<p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">No verified receiving facility matched your search. Try another name or location.</p>}
-    <label className="block"><span className="label">Receiving facility <span className="font-normal text-slate-400">· verified destinations</span></span><select className="field" required value={form.recipient_facility_id} onChange={e=>set("recipient_facility_id",e.target.value)}><option value="">Select a verified facility</option>{destinations.map(f=><option key={f.id} value={f.id}>{f.name}{f.city?", "+f.city:""}</option>)}</select></label>
+   <section className="panel space-y-4 p-5 sm:p-6">
+    <div><h2 className="font-extrabold">Patient</h2><p className="mt-1 text-xs text-slate-500">Select an existing patient record from this facility.</p></div>
+    <label className="block"><span className="label">Patient record</span><select className="field" required value={form.patient_id} onChange={e=>set("patient_id",e.target.value)}><option value="">Select patient</option>{patients.map(p=><option key={p.id} value={p.id}>{p.given_name} {p.family_name}{p.local_reference?" · "+p.local_reference:""}</option>)}</select></label>
+    {!patients.length?<div className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800">There are no patient records yet. Add a patient before creating a handoff.</div>:null}
+    <Link to="/patients" className="inline-flex text-sm font-semibold text-brand-600">+ Add a patient</Link>
+    {patient&&<div className="rounded-xl bg-slate-50 p-3 text-sm"><b>{patient.given_name} {patient.family_name}</b><p className="mt-1 text-xs text-slate-500">DOB: {patient.date_of_birth??"Not recorded"} · Reference: {patient.local_reference??"Not recorded"}</p></div>}
    </section>
-   <section className="panel space-y-4 p-5">
-    <div><h2 className="font-extrabold">Clinical handoff</h2><p className="mt-1 text-xs text-slate-500">Enter what is known. Leave unknown fields blank rather than guessing.</p></div>
-    {patient&&<div className="rounded-xl bg-slate-50 p-3 text-sm">Patient: <b>{patient.given_name} {patient.family_name}</b><span className="block text-xs text-slate-500">DOB: {patient.date_of_birth??"not recorded"} · ID: {patient.local_reference??"none"}</span></div>}
-    {area("referral_reason","Reason for referral",true)}
-    {area("clinical_summary","Clinical notes & observations")}
-    {area("history","History of presenting illness")}
-    {area("relevant_history","Relevant medical history")}
-    {area("medications","Current medications")}
-    {area("allergies","Known allergies")}
-    {area("requested_action","Requested action")}
-    <label className="block"><span className="label">Referral priority</span><select className="field" value={form.urgency} onChange={e=>set("urgency",e.target.value)}>{["routine","soon","urgent","emergency"].map(u=><option key={u} value={u}>{u.charAt(0).toUpperCase()+u.slice(1)}</option>)}</select></label>
+   <section className="panel space-y-4 p-5 sm:p-6">
+    <div><h2 className="font-extrabold">Receiving facility</h2><p className="mt-1 text-xs text-slate-500">Only verified receiving facilities can be selected.</p></div>
+    <label className="block"><span className="label">Facility name</span><input className="field" value={directoryQuery} onChange={e=>setDirectoryQuery(e.target.value)} placeholder="Search by facility name" autoComplete="off"/></label>
+    <div className="grid grid-cols-2 gap-3"><label><span className="label">City (optional)</span><input className="field" value={directoryCity} onChange={e=>setDirectoryCity(e.target.value)}/></label><label><span className="label">State (optional)</span><input className="field" value={directoryState} onChange={e=>setDirectoryState(e.target.value)}/></label></div>
+    <button type="button" className="btn-secondary w-full" onClick={searchDirectory} disabled={searching}>{searching?"Searching…":"Find receiving facility"}</button>
+    {directoryError&&<p role="alert" className="text-xs text-red-700">{directoryError}</p>}
+    {searched&&!destinations.length&&!directoryError&&<p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">No verified receiving facility matched. Check the name or location and try again.</p>}
+    <label className="block"><span className="label">Select receiving facility</span><select className="field" required value={form.recipient_facility_id} onChange={e=>set("recipient_facility_id",e.target.value)}><option value="">Choose a verified facility</option>{destinations.map(f=><option key={f.id} value={f.id}>{f.name}{f.city?", "+f.city:""}</option>)}</select></label>
    </section>
-   <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Link to="/handoffs" className="btn-secondary text-center">Cancel</Link><button className="btn-primary" disabled={busy}>{busy?"Creating draft…":"Create handoff draft"}</button></div>
+   <section className="panel space-y-3 p-5 sm:p-6">
+    <div><h2 className="font-extrabold">Reason for referral</h2><p className="mt-1 text-xs text-slate-500">Add a brief reason. Other clinical details can be extracted from the source records and reviewed next.</p></div>
+    <textarea className="field min-h-[100px]" required value={form.referral_reason} onChange={e=>set("referral_reason",e.target.value)} placeholder="Why is this patient being referred?"/>
+   </section>
+   <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Link to="/handoffs" className="btn-secondary text-center">Cancel</Link><button className="btn-primary" disabled={busy||!patients.length}>{busy?"Creating draft…":"Create handoff draft"}</button></div>
   </form>
  </div>
 }
-function SectionTitle({number,title,text}:{number:string;title:string;text:string}){return <div className="flex items-start gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-xs font-extrabold text-brand-600">{number}</span><div><h2 className="font-extrabold text-ink">{title}</h2><p className="mt-1 text-xs leading-5 text-slate-400">{text}</p></div></div>}
 function HandoffDetail({handoff:h,facility,onBack,onNotice,onRefresh}:{handoff:Handoff;facility:Facility;onBack:()=>void;onNotice:(n:{kind:"error"|"success";text:string})=>void;onRefresh:()=>void}){
  const [tab,setTab]=useState<"documents"|"clinical"|"transfer">("documents");
  const [version,setVersion]=useState<HandoffVersion|null>(null);
@@ -361,9 +352,8 @@ function HandoffDetail({handoff:h,facility,onBack,onNotice,onRefresh}:{handoff:H
     {busy&&<p className="mt-3 text-xs text-slate-500">Uploading source records…</p>}
     {documents.length?<div className="mt-4 space-y-3">{documents.map(doc=><div key={doc.id} className="rounded-xl border border-slate-100 p-3"><button onClick={()=>download(doc)} className="flex w-full items-center gap-3 text-left"><FileText size={18} className="shrink-0 text-brand-600"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{doc.file_name}</span><span className="text-[11px] text-slate-400">{(doc.file_size/1024/1024).toFixed(2)} MB · {doc.mime_type}</span></span><ArrowDownLeft size={15} className="text-slate-400"/></button><div className="mt-3"><ExtractionReview key={doc.id} document={doc} canReview={canEdit} onNotice={onNotice} onApplied={async()=>{if(supabase&&version){const {data}=await supabase.from("handoff_versions").select("*").eq("id",version.id).single();if(data)setVersion(data as HandoffVersion)}onRefresh()}}/></div></div>)}</div>:<EmptyState title="No source records yet" text="Take a photo of a paper record or choose a PDF/image to begin AI-assisted extraction."/>}
    </section>
-   {isSender&&<HandoffIntelligence handoffId={h.id} canRun={canEdit&&documents.length>0} onNotice={onNotice}/>}
   </div>}
-  {tab==="clinical"&&<div className="space-y-4"><section className="panel p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-slate-400">Version {version.version_number} · Created {fmtDate(version.created_at)}</p><h2 className="mt-1 text-xl font-extrabold">{version.referral_reason||"Clinical handoff summary"}</h2></div><span className={`status ${version.urgency==="emergency"||version.urgency==="urgent"?"status-cancelled":"status-dispatched"}`}>{version.urgency} priority</span></div>
+  {tab==="clinical"&&<div className="space-y-4">{isSender&&<HandoffIntelligence handoffId={h.id} canRun={canEdit&&documents.length>0} onNotice={onNotice}/>}<section className="panel p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-slate-400">Version {version.version_number} · Created {fmtDate(version.created_at)}</p><h2 className="mt-1 text-xl font-extrabold">{version.referral_reason||"Clinical handoff summary"}</h2></div><span className={`status ${version.urgency==="emergency"||version.urgency==="urgent"?"status-cancelled":"status-dispatched"}`}>{version.urgency} priority</span></div>
    <div className="mt-5 grid gap-4 sm:grid-cols-2"><Info label="Sending facility" value={h.sender?.name??"Sending facility"}/><Info label="Receiving facility" value={h.recipient?.name??"Receiving facility"}/></div>
    {([["Clinical summary",version.clinical_summary],["History of presenting illness",version.history_of_presenting_illness],["Relevant history",version.relevant_history],["Medications",version.medications],["Allergies",version.allergies],["Requested action",version.requested_action]] as [string,string|null|undefined][]).map(([label,value])=><div key={label} className="mt-5 border-t border-slate-100 pt-4"><p className="label">{label}</p><p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">{value||"Not provided"}</p></div>)}
    <p className="mt-5 text-[10px] leading-4 text-slate-400">AI-generated content is a draft. Confirm every field against the original source records. Handrail does not diagnose or recommend treatment.</p></section>

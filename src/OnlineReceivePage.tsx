@@ -30,7 +30,6 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
   const [packet, setPacket] = useState<FullPacket | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [assurance, setAssurance] = useState("");
   const [grantToken, setGrantToken] = useState("");
   const [receipt, setReceipt] = useState<{ acknowledged_at: string; assurance: string } | null>(null);
 
@@ -105,7 +104,6 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
       setError(unlocked?.error || unlockError?.message || "Could not verify the passcode.");
       return;
     }
-    setAssurance(String(unlocked.assurance || ""));
     setGrantToken(String(unlocked.grant_token || ""));
     const { data: full, error: fullError } = await supabase.functions.invoke("resolve-handoff-transfer", {
       body: { action: "full", locator, grant_token: unlocked.grant_token },
@@ -155,7 +153,8 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
           </div>
           {[
             ["Referral reason", record.referral_reason],
-            ["Clinical summary", record.clinical_summary],
+            ["AI handoff summary", record.ai_summary],
+            ["Clinical summary / notes", record.clinical_summary],
             ["History of presenting illness", record.history_of_presenting_illness],
             ["Relevant history", record.relevant_history],
             ["Medications", record.medications],
@@ -175,8 +174,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
               <p className="mt-1 text-[11px] leading-5 text-emerald-800">{receipt.assurance}. This confirms receipt of the packet, not clinical acceptance or transfer of responsibility.</p>
             </div> : <div>
               <h2 className="font-extrabold">Acknowledge receipt</h2>
-              <p className="mt-1 text-xs leading-5 text-slate-500">Confirm that this exact version reached your receiving workflow. This does not mean the referral was clinically accepted.</p>
-              <p className="mt-3 text-xs leading-5 text-slate-500">This records receipt of the handoff version. It does not mean the referral was clinically accepted or transfer of responsibility.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">Confirm that this exact version reached your receiving workflow. This records receipt only, not clinical acceptance or transfer of responsibility.</p>
               <button className="btn-primary mt-3 w-full" disabled={busy} onClick={acknowledge}>{busy ? "Recording receipt…" : "Acknowledge version " + packet.handoff.version}</button>
             </div>}
           </div>
