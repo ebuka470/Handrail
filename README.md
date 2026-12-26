@@ -9,7 +9,7 @@ Handrail turns paper-based or fragmented patient records into organised clinical
 ## MVP workflow
 
 1. An authorised staff member signs in and selects their facility.
-2. They create a patient record and a handoff to a verified destination facility.
+2. They create a patient record and a handoff to a verified destination facility. If a destination is not listed, a facility owner/admin can request a one-time official directory check; this is not repeated for each transfer.
 3. They photograph or upload supporting documents (PDF, JPEG, PNG or WebP).
 4. AI can extract and organise source information after facility governance approval and patient-specific authorisation.
 5. A clinician reviews extracted fields and approves the current handoff version.
@@ -25,6 +25,7 @@ The QR contains only a high-entropy transfer locator. It does not contain patien
 ### Included
 - Staff email/password authentication and profiles.
 - Facility profiles, staff roles, invitations and facility administration.
+- Owner/admin-only one-time facility directory listing requests and official verification.
 - Patient records scoped to the sending facility.
 - Structured referral/handoff creation and versioning.
 - Mobile camera capture and PDF/image uploads.
@@ -73,6 +74,8 @@ The QR contains only a high-entropy transfer locator. It does not contain patien
 - `supabase/migrations/`: database schema and security migrations.
 - `supabase/functions/extract-document/`: source document extraction.
 - `supabase/functions/analyze-handoff/`: summary, quality and discrepancy analysis.
+- `supabase/functions/configure-ai-governance/`: owner/admin facility-level AI processing control.
+- `supabase/functions/record-ai-authorization/`: patient-specific AI authorisation record.
 - `supabase/functions/create-handoff-transfer/`: secure QR/PIN transfer creation.
 - `supabase/functions/resolve-handoff-transfer/`: preview, PIN unlock, packet retrieval and acknowledgement.
 - `supabase/functions/revoke-handoff-transfer/`: transfer revocation.
@@ -95,6 +98,8 @@ npm test
 Configure these Edge Function secrets in Supabase:
 - `GEMINI_API_KEY`
 - `GEMINI_MODEL` (optional; defaults are defined in the functions)
+
+For the synthetic-data demo only, a facility owner/admin can enable external AI processing using a clearly labelled demo reference such as `SYNTHETIC_DEMO_ONLY`. The sender must also record a synthetic patient authorisation reference before extraction or handoff analysis. These demo references are not valid approval or consent for real patient information.
 
 Never put a Supabase service-role key or Gemini API key in Vite variables or browser code.
 
