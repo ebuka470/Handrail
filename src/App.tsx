@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowLeftRight, QrCode, Mail, Lock, ArrowDownLeft, ArrowRight, ArrowUpRight, Building2, Check, ChevronDown, ClipboardList, FileText, HeartPulse, LayoutDashboard, LogOut, Plus, Search, Settings, ShieldCheck, Users, X, Upload, Camera } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, QrCode, Mail, Lock, ArrowDownLeft, ArrowRight, ArrowUpRight, Building2, Check, ChevronDown, ClipboardList, FileText, HeartPulse, LayoutDashboard, LogOut, Plus, Search, Settings, ShieldCheck, Users, X, Upload, Camera, Copy } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import type { Facility, Patient, Handoff, HandoffVersion, DocumentRow } from "./types";
 import FacilityAdmin from "./components/FacilityAdmin";
@@ -15,6 +15,21 @@ type User = { id:string; email?:string };
 const fmtDate=(value?:string|null)=>value?new Date(value).toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"}):"—";
 const initials=(s:string)=>s.split(" ").filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase();
 const statusLabel=(s:string)=>s.replaceAll("_"," ");
+const shortReference=(id:string)=>id.length>8?`${id.slice(0,4)}-${id.slice(-4)}`.toUpperCase():id.toUpperCase();
+const documentDisplayName=(name:string,index:number)=>{
+  const base=name.split(/[\\/]/).pop()||name;
+  if(/^file_[a-f0-9-]{12,}\\.(png|jpe?g|webp|pdf)$/i.test(base)||/^[a-f0-9-]{32,}\\.(png|jpe?g|webp|pdf)$/i.test(base))return `Source Document ${index+1}`;
+  return base.replace(/\\.[^.]+$/,"").replace(/[_-]+/g," ").replace(/\\s+/g," ").trim().replace(/\\b\\w/g,c=>c.toUpperCase())||`Source Document ${index+1}`;
+};
+const observationLabel=(key:string)=>{
+  const labels:Record<string,string>={bp:"BP",blood_pressure:"BP",spo2:"SpO₂",oxygen_saturation:"SpO₂",rr:"RR",hr:"HR",pr:"Pulse",temp:"Temperature",temperature:"Temperature",haemoglobin:"Haemoglobin",hemoglobin:"Haemoglobin",hb:"Haemoglobin",rbs:"Random blood sugar",fbs:"Fasting blood sugar"};
+  return labels[key.toLowerCase()]||key.replace(/[_-]+/g," ").replace(/\\b\\w/g,c=>c.toUpperCase());
+};
+function ObservationsGrid({value}:{value:unknown}){
+  const entries=value&&typeof value==="object"&&!Array.isArray(value)?Object.entries(value as Record<string,unknown>):[];
+  if(!entries.length)return <p className="text-sm text-slate-500">Not recorded</p>;
+  return <div className="mt-3 grid grid-cols-2 gap-2">{entries.map(([key,val])=><div key={key} className="rounded-xl border border-slate-100 bg-slate-50 p-3"><p className="text-[11px] font-semibold text-slate-500">{observationLabel(key)}</p><p className="mt-1 break-words text-sm font-bold text-slate-800">{val==null||val===""?"Not recorded":typeof val==="object"?JSON.stringify(val):String(val)}</p></div>)}</div>;
+}
 
 function App(){
   const [user,setUser]=useState<User|null>(null);
@@ -349,18 +364,20 @@ function HandoffDetail({handoff:h,facility,onBack,onNotice,onRefresh}:{handoff:H
  const patientName=h.patient?[h.patient.given_name,h.patient.family_name].filter(Boolean).join(" "):"Referral handoff";
  return <div className="mx-auto max-w-3xl space-y-4">
   <button onClick={onBack} className="inline-flex items-center gap-2 text-sm font-bold text-brand-600"><ArrowLeft size={16}/>All handoffs</button>
-  <PageHeading eyebrow="Clinical handoff" title={patientName} description={`To ${h.recipient?.name??"receiving facility"} · ${h.id}`} action={<Status value={h.status}/>}/>
+  <PageHeading eyebrow="Clinical handoff" title={patientName} description={`To ${h.recipient?.name??"receiving facility"}`} action={<Status value={h.status}/>}/>
+  <div className="-mt-2 flex items-center gap-2 text-[11px] text-slate-400"><span>Reference {shortReference(h.id)}</span><button type="button" aria-label="Copy full handoff reference" title="Copy full reference" onClick={()=>{void navigator.clipboard.writeText(h.id);onNotice({kind:"success",text:"Handoff reference copied."})}} className="rounded-md p-1 hover:bg-slate-100"><Copy size={13}/></button></div>
   <div className="panel grid grid-cols-3 text-center text-xs font-semibold">{([["documents","Documents & AI"],["clinical","Clinical summary"],["transfer","QR & receipt"]] as const).map(([id,label])=><button key={id} type="button" onClick={()=>setTab(id)} className={`border-b-2 px-2 py-3 ${tab===id?"border-brand-500 text-brand-600":"border-transparent text-slate-500"}`}>{label}</button>)}</div>
   {tab==="documents"&&<div className="space-y-4">
    <section className="panel p-5 sm:p-6"><div><h2 className="font-extrabold">Source records</h2><p className="mt-1 text-xs leading-5 text-slate-500">Photograph paper records or upload PDFs and images. Original files are preserved; AI suggestions remain drafts until reviewed.</p></div>
     {canEdit&&<div className="mt-4 grid gap-2 sm:grid-cols-2"><label className="btn-secondary inline-flex cursor-pointer items-center justify-center gap-2"><Camera size={16}/>Take a photo<input className="hidden" type="file" accept="image/*" capture="environment" multiple disabled={busy} onChange={e=>{void uploadFiles(e.currentTarget.files);e.currentTarget.value=""}}/></label><label className="btn-secondary inline-flex cursor-pointer items-center justify-center gap-2"><Upload size={16}/>Choose files<input className="hidden" type="file" accept=".pdf,image/png,image/jpeg,image/webp" multiple disabled={busy} onChange={e=>{void uploadFiles(e.currentTarget.files);e.currentTarget.value=""}}/></label></div>}
     {busy&&<p className="mt-3 text-xs text-slate-500">Uploading source records…</p>}
-    {documents.length?<div className="mt-4 space-y-3">{documents.map(doc=><div key={doc.id} className="rounded-xl border border-slate-100 p-3"><button onClick={()=>download(doc)} className="flex w-full items-center gap-3 text-left"><FileText size={18} className="shrink-0 text-brand-600"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{doc.file_name}</span><span className="text-[11px] text-slate-400">{(doc.file_size/1024/1024).toFixed(2)} MB · {doc.mime_type}</span></span><ArrowDownLeft size={15} className="text-slate-400"/></button><div className="mt-3"><ExtractionReview key={doc.id} document={doc} canReview={canEdit} onNotice={onNotice} onApplied={async()=>{if(supabase&&version){const {data}=await supabase.from("handoff_versions").select("*").eq("id",version.id).single();if(data)setVersion(data as HandoffVersion)}onRefresh()}}/></div></div>)}</div>:<EmptyState title="No source records yet" text="Take a photo of a paper record or choose a PDF/image to begin AI-assisted extraction."/>}
+    {documents.length?<div className="mt-4 space-y-3">{documents.map((doc,index)=><div key={doc.id} className="rounded-xl border border-slate-100 p-3"><button onClick={()=>download(doc)} className="flex w-full items-center gap-3 text-left"><FileText size={18} className="shrink-0 text-brand-600"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{documentDisplayName(doc.file_name,index)}</span><span className="text-[11px] text-slate-400">{(doc.file_size/1024/1024).toFixed(2)} MB · {doc.mime_type}</span></span><ArrowDownLeft size={15} className="text-slate-400"/></button><div className="mt-3"><ExtractionReview key={doc.id} document={doc} canReview={canEdit} onNotice={onNotice} onApplied={async()=>{if(supabase&&version){const {data}=await supabase.from("handoff_versions").select("*").eq("id",version.id).single();if(data)setVersion(data as HandoffVersion)}onRefresh()}}/></div></div>)}</div>:<EmptyState title="No source records yet" text="Take a photo of a paper record or choose a PDF/image to begin AI-assisted extraction."/>}
    </section>
   </div>}
   {tab==="clinical"&&<div className="space-y-4">{isSender&&<HandoffIntelligence handoffId={h.id} canRun={canEdit&&documents.length>0} onNotice={onNotice}/>}<section className="panel p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-slate-400">Version {version.version_number} · Created {fmtDate(version.created_at)}</p><h2 className="mt-1 text-xl font-extrabold">{version.referral_reason||"Clinical handoff summary"}</h2></div><span className={`status ${version.urgency==="emergency"||version.urgency==="urgent"?"status-cancelled":"status-dispatched"}`}>{version.urgency} priority</span></div>
    <div className="mt-5 grid gap-4 sm:grid-cols-2"><Info label="Sending facility" value={h.sender?.name??"Sending facility"}/><Info label="Receiving facility" value={h.recipient?.name??"Receiving facility"}/></div>
    {([["Clinical summary",version.clinical_summary],["History of presenting illness",version.history_of_presenting_illness],["Relevant history",version.relevant_history],["Medications",version.medications],["Allergies",version.allergies],["Requested action",version.requested_action]] as [string,string|null|undefined][]).map(([label,value])=><div key={label} className="mt-5 border-t border-slate-100 pt-4"><p className="label">{label}</p><p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">{value||"Not provided"}</p></div>)}
+   <div className="mt-5 border-t border-slate-100 pt-4"><p className="label">Observations</p><ObservationsGrid value={version.observations}/></div>
    <p className="mt-5 text-[10px] leading-4 text-slate-400">AI-generated content is a draft. Confirm every field against the original source records. Handrail does not diagnose or recommend treatment.</p></section>
    {isSender&&h.status==="draft"&&version.version_number===h.current_version&&<section className="panel p-5 sm:p-6"><h2 className="font-extrabold">Clinician review & dispatch</h2>{version.reviewed_at?<p className="mt-2 rounded-lg bg-emerald-50 p-3 text-xs leading-5 text-emerald-800">This version was reviewed on {fmtDate(version.reviewed_at)}. You can dispatch it.</p>:<p className="mt-2 text-xs leading-5 text-slate-500">Check the patient details, extracted information, summary and source documents. Approval is a human review step, not an AI decision.</p>}<button onClick={approve} disabled={busy||!!version.reviewed_at} className="btn-secondary mt-4 w-full">{busy?"Saving review…":version.reviewed_at?"Review recorded":"Confirm clinician review"}</button><button onClick={dispatch} disabled={busy||!version.reviewed_at} className="btn-primary mt-2 w-full">{busy?"Dispatching…":"Dispatch handoff"}</button></section>}
   </div>}
