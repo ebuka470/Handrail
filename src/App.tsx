@@ -118,8 +118,8 @@ function App(){
   }
   async function createHandoff(data:Record<string,string>){
     if(!supabase)return;setBusy(true);
-    const {data:id,error}=await supabase.rpc("create_handoff",{
-      patient_id:data.patient_id,recipient_facility_id:data.recipient_facility_id,referral_reason:data.referral_reason,
+    const {data:id,error}=await supabase.rpc("create_handoff_to_named_facility",{
+      patient_id:data.patient_id,recipient_facility_name:data.recipient_facility_name,recipient_facility_city:data.recipient_facility_city,recipient_facility_state:data.recipient_facility_state,referral_reason:data.referral_reason,
       clinical_summary:data.clinical_summary||null,history_of_presenting_illness:data.history||null,
       relevant_history:data.relevant_history||null,medications:data.medications||null,allergies:data.allergies||null,
       requested_action:data.requested_action||null,urgency:data.urgency||"routine",observations:{}
@@ -274,26 +274,10 @@ function PatientList({patients,onCreate,busy}:{patients:Patient[];onCreate:(d:Re
  <div className="panel p-4 sm:p-5"><div className="relative"><Search className="absolute left-3 top-3 text-slate-400" size={17}/><input className="field pl-10" value={q} onChange={e=>setQ(e.target.value)} placeholder="Find a patient…"/></div>{shown.length?<div className="mt-4 divide-y divide-slate-100">{shown.map(p=><div key={p.id} className="flex items-center gap-3 py-3"><div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-600">{initials(p.given_name+" "+p.family_name)}</div><div className="flex-1"><div className="text-sm font-bold">{p.given_name} {p.family_name}</div><div className="mt-1 text-xs text-slate-400">{p.local_reference||"No local reference"} · DOB {fmtDate(p.date_of_birth)}</div></div><span className="text-[10px] font-semibold text-slate-400">Facility record</span></div>)}</div>:<EmptyState title="No patient records" text="Add a patient before creating a referral handoff."/>}</div></>
 }
 function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[];currentFacility:Facility;onCreate:(d:Record<string,string>)=>void;busy:boolean}){
- const [destinations,setDestinations]=useState<Facility[]>([]);
  const [directoryQuery,setDirectoryQuery]=useState("");
  const [directoryCity,setDirectoryCity]=useState("");
  const [directoryState,setDirectoryState]=useState("");
- const [searching,setSearching]=useState(false);
- const [searched,setSearched]=useState(false);
- const [directoryError,setDirectoryError]=useState("");
- const [form,setForm]=useState({patient_id:"",recipient_facility_id:"",referral_reason:""});
- async function searchDirectory(){
-  if(!supabase)return;
-  if(directoryQuery.trim().length<2){setDirectoryError("Enter at least two characters to search.");return}
-  setSearching(true);setDirectoryError("");
-  const {data,error}=await supabase.rpc("search_facility_directory",{
-   search_text:directoryQuery.trim(),search_city:directoryCity.trim()||null,search_state:directoryState.trim()||null
-  });
-  setSearching(false);setSearched(true);
-  if(error){setDirectoryError(error.message);setDestinations([]);return}
-  const matches=((data??[]) as Facility[]).filter(f=>f.id!==currentFacility.id);
-  setDestinations(matches);
- }
+ const [form,setForm]=useState({patient_id:"",referral_reason:""});
  const set=(k:keyof typeof form,v:string)=>setForm(current=>({...current,[k]:v}));
  const patient=patients.find(p=>p.id===form.patient_id);
  return <div className="mx-auto max-w-2xl space-y-5">
@@ -311,13 +295,9 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
     {patient&&<div className="rounded-xl bg-slate-50 p-3 text-sm"><b>{patient.given_name} {patient.family_name}</b><p className="mt-1 text-xs text-slate-500">DOB: {patient.date_of_birth??"Not recorded"} · Reference: {patient.local_reference??"Not recorded"}</p></div>}
    </section>
    <section className="panel space-y-4 p-5 sm:p-6">
-    <div><h2 className="font-extrabold">Receiving facility</h2><p className="mt-1 text-xs text-slate-500">Choose the facility this handoff is being sent to. Facility verification is not required.</p></div>
-    <label className="block"><span className="label">Facility name</span><input className="field" value={directoryQuery} onChange={e=>setDirectoryQuery(e.target.value)} placeholder="Search by facility name" autoComplete="off"/></label>
-    <div className="grid grid-cols-2 gap-3"><label><span className="label">City (optional)</span><input className="field" value={directoryCity} onChange={e=>setDirectoryCity(e.target.value)}/></label><label><span className="label">State (optional)</span><input className="field" value={directoryState} onChange={e=>setDirectoryState(e.target.value)}/></label></div>
-    <button type="button" className="btn-secondary w-full" onClick={searchDirectory} disabled={searching}>{searching?"Searching…":"Find receiving facility"}</button>
-    {directoryError&&<p role="alert" className="text-xs text-red-700">{directoryError}</p>}
-    {searched&&!destinations.length&&!directoryError&&<p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">No matching facility found. Check the name or location and try again.</p>}
-    <label className="block"><span className="label">Select receiving facility</span><select className="field" required value={form.recipient_facility_id} onChange={e=>set("recipient_facility_id",e.target.value)}><option value="">Choose a facility</option>{destinations.map(f=><option key={f.id} value={f.id}>{f.name}{f.city?", "+f.city:""}</option>)}</select></label>
+    <div><h2 className="font-extrabold">Receiving facility</h2><p className="mt-1 text-xs text-slate-500">Enter the destination hospital or clinic. It does not need an existing Handrail profile.</p></div>
+    <label className="block"><span className="label">Hospital or facility name</span><input className="field" required minLength={2} maxLength={180} value={directoryQuery} onChange={e=>setDirectoryQuery(e.target.value)} placeholder="e.g. Central Hospital"/></label>
+    <div className="grid grid-cols-2 gap-3"><label><span className="label">City / town</span><input className="field" required value={directoryCity} onChange={e=>setDirectoryCity(e.target.value)} placeholder="e.g. Warri"/></label><label><span className="label">State</span><input className="field" required value={directoryState} onChange={e=>setDirectoryState(e.target.value)} placeholder="e.g. Delta"/></label></div>
    </section>
    <section className="panel space-y-3 p-5 sm:p-6">
     <div><h2 className="font-extrabold">Reason for referral</h2><p className="mt-1 text-xs text-slate-500">Add a brief reason. Other clinical details can be extracted from the source records and reviewed next.</p></div>
