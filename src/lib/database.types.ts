@@ -1202,6 +1202,10 @@ export type Database = {
         }
         Returns: string
       }
+      create_handoff_to_named_facility: {
+        Args: { patient_id: string; recipient_facility_name: string; referral_reason: string; recipient_facility_city?: string; recipient_facility_state?: string; clinical_summary?: string; history_of_presenting_illness?: string; relevant_history?: string; medications?: string; allergies?: string; observations?: Json; requested_action?: string; urgency?: string }
+        Returns: string
+      }
       create_handoff: {
         Args: {
           allergies?: string
