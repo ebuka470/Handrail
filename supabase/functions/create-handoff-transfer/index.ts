@@ -109,6 +109,7 @@ Deno.serve(async (req: Request) => {
       expires_at: expiresAt,
       guest_access_enabled: guestAccessEnabled,
       recipient_access: "one_time_pin_only",
+      recipient_facility_id: handoff.recipient_facility_id,
     });
   } catch {
     return response(500, { error: "Could not create the transfer. Try again." });
