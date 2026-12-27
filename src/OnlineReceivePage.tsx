@@ -1,6 +1,22 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, ArrowLeft, CheckCircle2, Clock3, FileText, KeyRound, Loader2, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock3, FileText, KeyRound, Loader2, ShieldCheck, Copy } from "lucide-react";
 import { supabase } from "./lib/supabase";
+
+const shortReference=(id:string)=>id.length>8?`${id.slice(0,4)}-${id.slice(-4)}`.toUpperCase():id.toUpperCase();
+const documentDisplayName=(name:string,index:number)=>{
+  const base=name.split(/[\/]/).pop()||name;
+  if(/^file_[a-f0-9-]{12,}\.(png|jpe?g|webp|pdf)$/i.test(base)||/^[a-f0-9-]{32,}\.(png|jpe?g|webp|pdf)$/i.test(base))return `Source Document ${index+1}`;
+  return base.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").replace(/\s+/g," ").trim().replace(/\b\w/g,c=>c.toUpperCase())||`Source Document ${index+1}`;
+};
+const observationLabel=(key:string)=>{
+  const labels:Record<string,string>={bp:"BP",blood_pressure:"BP",spo2:"SpO₂",oxygen_saturation:"SpO₂",rr:"RR",hr:"HR",pr:"Pulse",temp:"Temperature",temperature:"Temperature",haemoglobin:"Haemoglobin",hemoglobin:"Haemoglobin",hb:"Haemoglobin",rbs:"Random blood sugar",fbs:"Fasting blood sugar"};
+  return labels[key.toLowerCase()]||key.replace(/[_-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+};
+function ObservationsGrid({value}:{value:unknown}){
+  const entries=value&&typeof value==="object"&&!Array.isArray(value)?Object.entries(value as Record<string,unknown>):[];
+  if(!entries.length)return <p className="text-sm text-slate-500">Not recorded</p>;
+  return <div className="mt-3 grid grid-cols-2 gap-2">{entries.map(([key,val])=><div key={key} className="rounded-xl border border-slate-100 bg-slate-50 p-3"><p className="text-[11px] font-semibold text-slate-500">{observationLabel(key)}</p><p className="mt-1 break-words text-sm font-bold text-slate-800">{val==null||val===""?"Not recorded":typeof val==="object"?JSON.stringify(val):String(val)}</p></div>)}</div>;
+}
 
 type Preview = {
   sender_facility: string;
@@ -95,7 +111,7 @@ export default function OnlineReceivePage({ locator, facilityId }: { locator: st
         <section className="panel mt-6 p-5 sm:p-7">
           <div className="flex items-center gap-2 text-emerald-700"><CheckCircle2 size={17}/><span className="text-xs font-bold uppercase tracking-widest">Full handoff unlocked</span></div>
           <h1 className="mt-2 text-2xl font-extrabold">{patientName || "Patient handoff"}</h1>
-          <p className="mt-1 text-xs text-slate-400">Handoff {packet.handoff.id} · Version {packet.handoff.version}</p>
+          <div className="mt-1 flex items-center gap-2 text-xs text-slate-400"><span>Handoff {shortReference(packet.handoff.id)} · Version {packet.handoff.version}</span><button type="button" aria-label="Copy full handoff reference" title="Copy full reference" onClick={()=>{void navigator.clipboard.writeText(packet.handoff.id)}} className="rounded-md p-1 hover:bg-slate-100"><Copy size={13}/></button></div>
           <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-900"><ShieldCheck size={14} className="mr-1 inline"/>{packet.assurance}. Access grant expires {new Date(packet.access_expires_at).toLocaleTimeString()}.</div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl bg-slate-50 p-3"><p className="label">Date of birth</p><p className="text-sm font-semibold">{packet.patient.date_of_birth || "Not recorded"}</p></div>
@@ -110,13 +126,13 @@ export default function OnlineReceivePage({ locator, facilityId }: { locator: st
             ["Relevant history", record.relevant_history],
             ["Medications", record.medications],
             ["Allergies", record.allergies],
-            ["Observations", record.observations ? JSON.stringify(record.observations, null, 2) : null],
             ["Requested action", record.requested_action],
             ["Urgency", record.urgency],
           ].map(([label, value]) => <div key={String(label)} className="mt-5 border-t border-slate-100 pt-4">
             <p className="label">{String(label)}</p>
             <p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">{value ? String(value) : "Not provided"}</p>
           </div>)}
+          <div className="mt-5 border-t border-slate-100 pt-4"><p className="label">Observations</p><ObservationsGrid value={record.observations}/></div>
           <div className="mt-6 border-t border-slate-100 pt-4">
             {error && <p className="mb-3 rounded-lg bg-red-50 p-3 text-xs text-red-700">{error}</p>}
             {receipt ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
@@ -137,8 +153,8 @@ export default function OnlineReceivePage({ locator, facilityId }: { locator: st
           {receipt && packet.recipient_facility.claimed && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">This receiving facility is already registered with Handrail.</p>}
           <div className="mt-6 border-t border-slate-100 pt-4">
             <h2 className="font-extrabold">Supporting documents</h2>
-            {packet.documents.length ? <div className="mt-3 space-y-2">{packet.documents.map(doc => <a key={doc.id} href={doc.signed_url || undefined} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border border-slate-100 p-3 text-sm font-semibold text-brand-700">
-              <FileText size={17}/><span className="min-w-0 flex-1 truncate">{doc.file_name}</span><span className="text-[10px] text-slate-400">{(doc.file_size / 1024 / 1024).toFixed(2)} MB</span>
+            {packet.documents.length ? <div className="mt-3 space-y-2">{packet.documents.map((doc,index) => <a key={doc.id} href={doc.signed_url || undefined} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border border-slate-100 p-3 text-sm font-semibold text-brand-700">
+              <FileText size={17}/><span className="min-w-0 flex-1 truncate">{documentDisplayName(doc.file_name,index)}</span><span className="text-[10px] text-slate-400">{(doc.file_size / 1024 / 1024).toFixed(2)} MB</span>
             </a>)}</div> : <p className="mt-3 text-sm text-slate-400">No supporting documents attached.</p>}
             <p className="mt-3 text-[10px] leading-4 text-slate-400">Document links are short-lived. If one expires, ask the sender to create a new transfer. Receipt acknowledgement is a separate workflow.</p>
           </div>
