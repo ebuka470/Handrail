@@ -9,7 +9,7 @@ type ExtractionRow = {
   model: string | null;
   extracted_data: {
     document_summary?: string;
-    fields?: Record<string, { value?: unknown; confidence?: string; source_excerpt?: string | null; page?: number | null }>;
+    fields?: Record<string, { value?: unknown; suggested_value?: unknown; suggestion_reason?: string | null; supporting_sources?: string[]; confidence?: string; source_excerpt?: string | null; page?: number | null }>;
     warnings?: string[];
   };
   reviewed_at?: string | null;
@@ -163,6 +163,13 @@ export default function ExtractionReview({ document, canReview, onNotice, onAppl
             <div className="flex items-center justify-between gap-2"><label className="label mb-0">{label}</label><span className="text-[10px] font-semibold uppercase text-slate-400">{source?.confidence || "unknown"} confidence</span></div>
             <textarea className="field mt-2 min-h-[64px] text-sm" disabled={!canReview || isReviewed} value={values[key] ?? ""} onChange={e => setValues(v => ({ ...v, [key]: e.target.value }))} placeholder="Not found in source document"/>
             {source?.source_excerpt && <p className="mt-2 text-[11px] leading-5 text-slate-400">Source {source.page ? "· page " + source.page : ""}: “{String(source.source_excerpt).slice(0, 320)}”</p>}
+            {source?.suggested_value != null && String(source.suggested_value) !== String(source.value ?? "") && <div className="mt-3 rounded-lg border border-indigo-100 bg-indigo-50 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-indigo-700">Context-based AI suggestion · not yet applied</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-slate-800">{typeof source.suggested_value === "object" ? JSON.stringify(source.suggested_value, null, 2) : String(source.suggested_value)}</p>
+              {source.suggestion_reason && <p className="mt-2 text-[11px] leading-5 text-slate-600">{source.suggestion_reason}</p>}
+              {!!source.supporting_sources?.length && <p className="mt-1 text-[10px] text-slate-500">Based on: {source.supporting_sources.join("; ")}</p>}
+              <button type="button" className="btn-secondary mt-2 !py-2 text-xs" disabled={!canReview || isReviewed} onClick={() => setValues(v => ({ ...v, [key]: typeof source.suggested_value === "string" ? source.suggested_value : JSON.stringify(source.suggested_value) }))}>Use suggestion</button>
+            </div>}
           </div>;
         })}
         <div className="rounded-lg bg-white p-3">
@@ -174,6 +181,12 @@ export default function ExtractionReview({ document, canReview, onNotice, onAppl
         <div className="rounded-lg bg-white p-3">
           <label className="label">Observations (JSON object)</label>
           <textarea className="field min-h-[100px] font-mono text-xs" disabled={!canReview || isReviewed} value={observations} onChange={e => setObservations(e.target.value)}/>
+          {record?.extracted_data?.fields?.observations?.suggested_value && <div className="mt-3 rounded-lg border border-indigo-100 bg-indigo-50 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-indigo-700">Context-based AI suggestion · not yet applied</p>
+            <pre className="mt-1 whitespace-pre-wrap text-xs text-slate-800">{JSON.stringify(record.extracted_data.fields.observations.suggested_value, null, 2)}</pre>
+            {record.extracted_data.fields.observations.suggestion_reason && <p className="mt-2 text-[11px] leading-5 text-slate-600">{record.extracted_data.fields.observations.suggestion_reason}</p>}
+            <button type="button" className="btn-secondary mt-2 !py-2 text-xs" disabled={!canReview || isReviewed} onClick={() => setObservations(JSON.stringify(record.extracted_data.fields?.observations?.suggested_value, null, 2))}>Use suggestion</button>
+          </div>}
         </div>
         {canReview && !isReviewed && <button className="btn-primary w-full" disabled={busy} onClick={applyReview}>{busy ? "Saving clinician review…" : "Confirm review and apply to draft"}</button>}
         {isReviewed && <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-xs font-semibold text-emerald-800"><ShieldCheck size={15}/>Reviewed and applied to the draft handoff. Dispatch remains a separate clinician action.</p>}
