@@ -292,7 +292,7 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
   setSearching(false);setSearched(true);
   if(error){setDirectoryError(error.message);setDestinations([]);return}
   const matches=((data??[]) as Facility[]).filter(f=>f.id!==currentFacility.id);
-  setDestinations(matches.filter(f=>f.verification_status==="verified"));
+  setDestinations(matches);
  }
  const set=(k:keyof typeof form,v:string)=>setForm(current=>({...current,[k]:v}));
  const patient=patients.find(p=>p.id===form.patient_id);
@@ -311,13 +311,13 @@ function NewHandoff({patients,currentFacility,onCreate,busy}:{patients:Patient[]
     {patient&&<div className="rounded-xl bg-slate-50 p-3 text-sm"><b>{patient.given_name} {patient.family_name}</b><p className="mt-1 text-xs text-slate-500">DOB: {patient.date_of_birth??"Not recorded"} · Reference: {patient.local_reference??"Not recorded"}</p></div>}
    </section>
    <section className="panel space-y-4 p-5 sm:p-6">
-    <div><h2 className="font-extrabold">Receiving facility</h2><p className="mt-1 text-xs text-slate-500">Only verified receiving facilities can be selected.</p></div>
+    <div><h2 className="font-extrabold">Receiving facility</h2><p className="mt-1 text-xs text-slate-500">Choose the facility this handoff is being sent to. Facility verification is not required.</p></div>
     <label className="block"><span className="label">Facility name</span><input className="field" value={directoryQuery} onChange={e=>setDirectoryQuery(e.target.value)} placeholder="Search by facility name" autoComplete="off"/></label>
     <div className="grid grid-cols-2 gap-3"><label><span className="label">City (optional)</span><input className="field" value={directoryCity} onChange={e=>setDirectoryCity(e.target.value)}/></label><label><span className="label">State (optional)</span><input className="field" value={directoryState} onChange={e=>setDirectoryState(e.target.value)}/></label></div>
     <button type="button" className="btn-secondary w-full" onClick={searchDirectory} disabled={searching}>{searching?"Searching…":"Find receiving facility"}</button>
     {directoryError&&<p role="alert" className="text-xs text-red-700">{directoryError}</p>}
-    {searched&&!destinations.length&&!directoryError&&<p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">No verified receiving facility matched. Check the name or location and try again.</p>}
-    <label className="block"><span className="label">Select receiving facility</span><select className="field" required value={form.recipient_facility_id} onChange={e=>set("recipient_facility_id",e.target.value)}><option value="">Choose a verified facility</option>{destinations.map(f=><option key={f.id} value={f.id}>{f.name}{f.city?", "+f.city:""}</option>)}</select></label>
+    {searched&&!destinations.length&&!directoryError&&<p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">No matching facility found. Check the name or location and try again.</p>}
+    <label className="block"><span className="label">Select receiving facility</span><select className="field" required value={form.recipient_facility_id} onChange={e=>set("recipient_facility_id",e.target.value)}><option value="">Choose a facility</option>{destinations.map(f=><option key={f.id} value={f.id}>{f.name}{f.city?", "+f.city:""}</option>)}</select></label>
    </section>
    <section className="panel space-y-3 p-5 sm:p-6">
     <div><h2 className="font-extrabold">Reason for referral</h2><p className="mt-1 text-xs text-slate-500">Add a brief reason. Other clinical details can be extracted from the source records and reviewed next.</p></div>
