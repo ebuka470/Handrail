@@ -168,7 +168,7 @@ export default function ExtractionReview({ document, canReview, onNotice, onAppl
               <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-slate-800">{typeof source.suggested_value === "object" ? JSON.stringify(source.suggested_value, null, 2) : String(source.suggested_value)}</p>
               {source.suggestion_reason && <p className="mt-2 text-[11px] leading-5 text-slate-600">{source.suggestion_reason}</p>}
               {!!source.supporting_sources?.length && <p className="mt-1 text-[10px] text-slate-500">Based on: {source.supporting_sources.join("; ")}</p>}
-              <button type="button" className="btn-secondary mt-2 !py-2 text-xs" disabled={!canReview || isReviewed} onClick={() => setValues(v => ({ ...v, [key]: typeof source.suggested_value === "string" ? source.suggested_value : JSON.stringify(source.suggested_value) }))}>Use suggestion</button>
+              <button type="button" className="btn-secondary mt-2 !py-2 text-xs" disabled={!canReview || isReviewed} onClick={() => setValues(v => ({ ...v, [key]: typeof source.suggested_value === "string" ? source.suggested_value : JSON.stringify(source.suggested_value) ?? "" }))}>Use suggestion</button>
             </div>}
           </div>;
         })}
@@ -185,7 +185,7 @@ export default function ExtractionReview({ document, canReview, onNotice, onAppl
             <p className="text-[10px] font-bold uppercase tracking-wide text-indigo-700">Context-based AI suggestion · not yet applied</p>
             <pre className="mt-1 whitespace-pre-wrap text-xs text-slate-800">{JSON.stringify(record.extracted_data.fields.observations.suggested_value, null, 2)}</pre>
             {record.extracted_data.fields.observations.suggestion_reason && <p className="mt-2 text-[11px] leading-5 text-slate-600">{record.extracted_data.fields.observations.suggestion_reason}</p>}
-            <button type="button" className="btn-secondary mt-2 !py-2 text-xs" disabled={!canReview || isReviewed} onClick={() => setObservations(JSON.stringify(record.extracted_data.fields?.observations?.suggested_value, null, 2))}>Use suggestion</button>
+            <button type="button" className="btn-secondary mt-2 !py-2 text-xs" disabled={!canReview || isReviewed} onClick={() => setObservations(JSON.stringify(record.extracted_data.fields?.observations?.suggested_value, null, 2) ?? "{}")}>Use suggestion</button>
           </div>}
         </div>
         {canReview && !isReviewed && <button className="btn-primary w-full" disabled={busy} onClick={applyReview}>{busy ? "Saving clinician review…" : "Confirm review and apply to draft"}</button>}
