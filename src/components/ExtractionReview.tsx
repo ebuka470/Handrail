@@ -70,8 +70,9 @@ export default function ExtractionReview({ document, canReview, onNotice, onAppl
     setBusy(false);
     if (error) {
       let message = error.message || "Could not start extraction.";
-      if (error.context && typeof error.context.json === "function") {
-        try { message = (await error.context.clone().json())?.error || message; } catch { /* retain SDK message */ }
+      const response = (error as unknown as { context?: Response }).context;
+      if (response && typeof response.clone === "function") {
+        try { message = (await response.clone().json())?.error || message; } catch { /* retain SDK message */ }
       }
       onNotice({ kind: "error", text: message });
       return;
