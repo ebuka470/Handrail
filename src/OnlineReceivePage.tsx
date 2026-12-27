@@ -4,13 +4,13 @@ import { supabase } from "./lib/supabase";
 
 const shortReference=(id:string)=>id.length>8?`${id.slice(0,4)}-${id.slice(-4)}`.toUpperCase():id.toUpperCase();
 const documentDisplayName=(name:string,index:number)=>{
-  const base=name.split(/[\\/]/).pop()||name;
-  if(/^file_[a-f0-9-]{12,}\\.(png|jpe?g|webp|pdf)$/i.test(base)||/^[a-f0-9-]{32,}\\.(png|jpe?g|webp|pdf)$/i.test(base))return `Source Document ${index+1}`;
-  return base.replace(/\\.[^.]+$/,"").replace(/[_-]+/g," ").replace(/\\s+/g," ").trim().replace(/\\b\\w/g,c=>c.toUpperCase())||`Source Document ${index+1}`;
+  const base=name.split(/[\/]/).pop()||name;
+  if(/^file_[a-f0-9-]{12,}\.(png|jpe?g|webp|pdf)$/i.test(base)||/^[a-f0-9-]{32,}\.(png|jpe?g|webp|pdf)$/i.test(base))return `Source Document ${index+1}`;
+  return base.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").replace(/\s+/g," ").trim().replace(/\b\w/g,c=>c.toUpperCase())||`Source Document ${index+1}`;
 };
 const observationLabel=(key:string)=>{
   const labels:Record<string,string>={bp:"BP",blood_pressure:"BP",spo2:"SpO₂",oxygen_saturation:"SpO₂",rr:"RR",hr:"HR",pr:"Pulse",temp:"Temperature",temperature:"Temperature",haemoglobin:"Haemoglobin",hemoglobin:"Haemoglobin",hb:"Haemoglobin",rbs:"Random blood sugar",fbs:"Fasting blood sugar"};
-  return labels[key.toLowerCase()]||key.replace(/[_-]+/g," ").replace(/\\b\\w/g,c=>c.toUpperCase());
+  return labels[key.toLowerCase()]||key.replace(/[_-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase());
 };
 function ObservationsGrid({value}:{value:unknown}){
   const entries=value&&typeof value==="object"&&!Array.isArray(value)?Object.entries(value as Record<string,unknown>):[];
