@@ -57,7 +57,7 @@ export default function FacilityAdmin({facility,userId,onNotice}:Props){
 
  const profile=(m:Member)=>Array.isArray(m.profiles)?m.profiles[0]:m.profiles;
  return <div className="mx-auto max-w-2xl space-y-3">
-  <div><p className="text-[11px] font-bold uppercase tracking-[.16em] text-brand-600">Facility administration</p><h1 className="mt-1 text-3xl font-extrabold text-ink">Facility & Settings</h1><p className="mt-2 text-sm text-slate-500">Manage staff access and synthetic-demo AI processing settings.</p></div>
+  <div><p className="text-[11px] font-bold uppercase tracking-[.16em] text-brand-600">Facility administration</p><h1 className="mt-1 text-3xl font-extrabold text-ink">Facility & Settings</h1><p className="mt-2 text-sm text-slate-500">Manage staff access and AI processing governance.</p></div>
   <FacilityAIGovernance facilityId={facility.id} canManage={isAdmin} onNotice={onNotice}/>
   <section className="panel p-5 sm:p-6">
    <div className="flex items-center justify-between gap-3"><div><h2 className="font-extrabold">Staff Members</h2><p className="mt-1 text-xs text-slate-500">Facility membership controls access to this facility’s records; it does not independently prove clinical licensure.</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{members.length} active</span></div>

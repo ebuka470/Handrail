@@ -4,7 +4,7 @@
 
 Handrail helps a sending facility turn patient records into an organised, clinician-reviewed handoff, then securely transfer it to a receiving facility without requiring both facilities to share an EHR.
 
-> **Hackathon prototype only. Use synthetic patient data exclusively. Do not enter real patient information or use this system for real clinical care.** The product has not undergone the clinical, privacy, regulatory or independent security validation required for real-world deployment.
+> **Operational requirements:** Facility administrators must complete the applicable governance and vendor review before enabling external AI processing. Patient-specific consent or another valid legal basis must be recorded before source documents are sent to an external AI provider. AI-generated extraction and summaries are drafts and must be checked against the original records by an authorised clinician.
 
 ## Agreed MVP workflow
 
@@ -54,11 +54,11 @@ The QR contains only an opaque transfer locator, never patient data or the PIN. 
 
 ## AI and clinical safety
 
-- This prototype is restricted to synthetic demonstration records.
+- External AI processing is available only after the facility has recorded its governance approval and the patient-specific authorisation basis.
 - AI output is a documentation aid, not a diagnosis or treatment recommendation.
 - AI-generated content remains a draft until a clinician checks it against the original records.
 - Original uploaded documents remain the source of record; extraction never silently overwrites them.
-- The facility AI governance and patient-specific demo authorisation gates are demo safeguards, not valid real-world consent or regulatory approval.
+- Facilities remain responsible for confirming that recorded authorisation references correspond to valid consent or another applicable legal basis, and that vendor, privacy and clinical governance requirements are met.
 
 ## Security boundaries
 
@@ -112,4 +112,4 @@ Legacy migrations and tables from earlier prototypes are retained for data safet
 
 ## Real-world readiness
 
-Handrail is not a certified EHR or clinical system. Real-world use would require independent threat modelling and penetration testing, privacy and regulatory assessment, clinical governance, valid consent workflows, retention policy, operational support, backups and clinical validation. Until those gates are met, use synthetic data only.
+Handrail is a clinical handoff platform, not a replacement for an EHR. Before deployment in a care setting, each facility must complete the applicable independent security assessment, privacy and regulatory review, clinical governance, consent workflows, retention policy, operational support, backup and clinical validation requirements.
