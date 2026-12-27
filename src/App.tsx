@@ -9,7 +9,6 @@ import OnlineTransferPanel from "./components/OnlineTransferPanel";
 import HandoffReceiptPanel from "./components/HandoffReceiptPanel";
 import HandoffIntelligence from "./components/HandoffIntelligence";
 import NotificationBell from "./components/NotificationBell";
-import PatientAIAuthorization from "./components/PatientAIAuthorization";
 import ReceivePage from "./ReceivePage";
 
 type User = { id:string; email?:string };
@@ -353,7 +352,6 @@ function HandoffDetail({handoff:h,facility,onBack,onNotice,onRefresh}:{handoff:H
   <PageHeading eyebrow="Clinical handoff" title={patientName} description={`To ${h.recipient?.name??"receiving facility"} · ${h.id}`} action={<Status value={h.status}/>}/>
   <div className="panel grid grid-cols-3 text-center text-xs font-semibold">{([["documents","Documents & AI"],["clinical","Clinical summary"],["transfer","QR & receipt"]] as const).map(([id,label])=><button key={id} type="button" onClick={()=>setTab(id)} className={`border-b-2 px-2 py-3 ${tab===id?"border-brand-500 text-brand-600":"border-transparent text-slate-500"}`}>{label}</button>)}</div>
   {tab==="documents"&&<div className="space-y-4">
-   {isSender&&<PatientAIAuthorization patientId={h.patient_id} facilityId={h.sender_facility_id} canManage={canEdit} onNotice={onNotice}/>}
    <section className="panel p-5 sm:p-6"><div><h2 className="font-extrabold">Source records</h2><p className="mt-1 text-xs leading-5 text-slate-500">Photograph paper records or upload PDFs and images. Original files are preserved; AI suggestions remain drafts until reviewed.</p></div>
     {canEdit&&<div className="mt-4 grid gap-2 sm:grid-cols-2"><label className="btn-secondary inline-flex cursor-pointer items-center justify-center gap-2"><Camera size={16}/>Take a photo<input className="hidden" type="file" accept="image/*" capture="environment" multiple disabled={busy} onChange={e=>{void uploadFiles(e.currentTarget.files);e.currentTarget.value=""}}/></label><label className="btn-secondary inline-flex cursor-pointer items-center justify-center gap-2"><Upload size={16}/>Choose files<input className="hidden" type="file" accept=".pdf,image/png,image/jpeg,image/webp" multiple disabled={busy} onChange={e=>{void uploadFiles(e.currentTarget.files);e.currentTarget.value=""}}/></label></div>}
     {busy&&<p className="mt-3 text-xs text-slate-500">Uploading source records…</p>}
