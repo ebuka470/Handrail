@@ -132,7 +132,7 @@ export default function OnlineReceivePage({ locator, facilityId }: { locator: st
           {receipt && !packet.recipient_facility.claimed && <div className="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-4">
             <div className="flex items-center gap-2 text-sm font-bold text-blue-900"><ShieldCheck size={16}/>Register your receiving facility</div>
             <p className="mt-2 text-xs leading-5 text-blue-900">You have received the handoff for <strong>{packet.recipient_facility.name}</strong>. Register this facility now to associate it with a Handrail account. Registration is optional and does not affect the handoff you just received.</p>
-            <a className="btn-primary mt-3 inline-flex w-full justify-center" href={"/?claimFacility="+encodeURIComponent(packet.recipient_facility.id)}>Register facility</a>
+            <a className="btn-primary mt-3 inline-flex w-full justify-center" href={"/?claimFacility="+encodeURIComponent(packet.recipient_facility.id)+"&claimHandoff="+encodeURIComponent(packet.handoff.id)}>Register facility</a>
           </div>}
           {receipt && packet.recipient_facility.claimed && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">This receiving facility is already registered with Handrail.</p>}
           <div className="mt-6 border-t border-slate-100 pt-4">
