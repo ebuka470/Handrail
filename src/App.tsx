@@ -236,7 +236,8 @@ function AuthScreen(){
  const up=mode!=="signin";
  async function submit(e:FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);setMsg("");
   const claimFacility=new URLSearchParams(window.location.search).get("claimFacility");
-  const target=mode==="join"?"/#invite="+encodeURIComponent(code.trim()):claimFacility?"/?claimFacility="+encodeURIComponent(claimFacility):"/";
+  const claimHandoff=new URLSearchParams(window.location.search).get("claimHandoff");
+  const target=mode==="join"?"/#invite="+encodeURIComponent(code.trim()):claimFacility&&claimHandoff?"/?claimFacility="+encodeURIComponent(claimFacility)+"&claimHandoff="+encodeURIComponent(claimHandoff):"/";
   navigate(target,{replace:true});
   const r=up?await supabase.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:window.location.origin+target}}):await supabase.auth.signInWithPassword({email,password});
   setBusy(false);
