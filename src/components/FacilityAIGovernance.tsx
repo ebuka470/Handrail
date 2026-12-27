@@ -38,6 +38,7 @@ export default function FacilityAIGovernance({ facilityId, canManage, onNotice }
 }) {
   const [governance, setGovernance] = useState<Governance>(emptyGovernance);
   const [reference, setReference] = useState("");
+  const [approvalConfirmed, setApprovalConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -55,6 +56,7 @@ export default function FacilityAIGovernance({ facilityId, canManage, onNotice }
     const next = { ...emptyGovernance, ...(data?.governance || {}) } as Governance;
     setGovernance(next);
     setReference(next.approval_reference || "");
+    setApprovalConfirmed(next.external_ai_enabled);
     setLoading(false);
   }
 
@@ -73,6 +75,7 @@ export default function FacilityAIGovernance({ facilityId, canManage, onNotice }
         facility_id: facilityId,
         external_ai_enabled,
         approval_reference: external_ai_enabled ? reference.trim() : null,
+        approval_confirmed: external_ai_enabled && approvalConfirmed,
       },
     });
     setBusy(false);
@@ -89,14 +92,15 @@ export default function FacilityAIGovernance({ facilityId, canManage, onNotice }
     <p className="mt-2 text-xs leading-5 text-slate-500">A facility owner or administrator records the facility's approval reference before patient information can be sent to the configured external AI provider. Patient-specific authorisation is also required.</p>
     <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
       <div><p className="text-xs font-semibold text-slate-500">External AI processing</p><p className="mt-1 text-sm font-bold">{loading ? "Checking status…" : governance.external_ai_enabled ? "Enabled" : "Disabled"}</p></div>
-      {!loading && <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${governance.external_ai_enabled ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{governance.external_ai_enabled ? "Approved" : "Approval required"}</span>}
+      {!loading && <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${governance.external_ai_enabled ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{governance.external_ai_enabled ? "Enabled" : "Approval required"}</span>}
     </div>
     {governance.approved_at && <div className="mt-3 text-xs leading-5 text-slate-500">Approval reference: <span className="font-semibold text-slate-700">{governance.approval_reference}</span><br/>Recorded {new Date(governance.approved_at).toLocaleString()}.</div>}
     {canManage ? <>
       <label className="label mt-4">Facility approval reference</label>
-      <input className="field" value={reference} onChange={event => setReference(event.target.value)} maxLength={160} placeholder="Enter the facility governance approval reference"/>
+      <input className="field" value={reference} onChange={event => { setReference(event.target.value); setApprovalConfirmed(false); }} maxLength={160} placeholder="Enter the facility governance approval reference"/>
+      <label className="mt-3 flex items-start gap-2 text-xs leading-5 text-slate-600"><input type="checkbox" className="mt-1" checked={approvalConfirmed} onChange={event => setApprovalConfirmed(event.target.checked)}/>I confirm this reference identifies the facility&apos;s documented approval to use the configured external AI provider.</label>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button className="btn-primary inline-flex items-center gap-2" disabled={busy || loading} onClick={() => configure(true)}>
+        <button className="btn-primary inline-flex items-center gap-2" disabled={busy || loading || !approvalConfirmed} onClick={() => configure(true)}>
           {busy ? <Loader2 size={14} className="animate-spin"/> : <ShieldCheck size={14}/>}
           Enable external AI
         </button>
