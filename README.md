@@ -4,7 +4,7 @@
 
 Handrail helps a sending facility turn patient records into an organised, clinician-reviewed handoff, then securely transfer it to a receiving facility without requiring both facilities to share an EHR.
 
-> **Hackathon prototype only. Use synthetic patient data exclusively. Do not enter real patient information or use this system for real clinical care.** The product has not undergone the clinical, privacy, regulatory or independent security validation required for real-world deployment.
+> **Operational requirements:** Facility administrators must complete the applicable governance and vendor review before enabling external AI processing. Patient-specific consent or another valid legal basis must be recorded before source documents are sent to an external AI provider. AI-generated extraction and summaries are drafts and must be checked against the original records by an authorised clinician.
 
 ## Agreed MVP workflow
 
