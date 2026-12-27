@@ -25,7 +25,7 @@ Deno.serve(async(req:Request)=>{
   if(action!=="configure")return reply(400,{error:"Unsupported governance action."});
   const enabled=b.external_ai_enabled===true,approval=String(b.approval_reference||"").trim();
   if(enabled&&(approval.length<4||approval.length>160))return reply(400,{error:"Enter a valid facility governance approval reference (4–160 characters)."});
-  if(enabled&&b.approval_confirmed!==true)return reply(400,{error:"Confirm that the reference identifies the facility documented approval before enabling external AI processing."});
+
   const provider="google",model="gemini-3.5-flash-lite";
   const {error}=await admin.from("facility_ai_governance").upsert({
    facility_id:facilityId,external_ai_enabled:enabled,provider:enabled?provider:null,model:enabled?model:null,
