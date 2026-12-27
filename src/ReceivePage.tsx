@@ -3,20 +3,25 @@ import { ArrowLeft, Camera, Loader2, QrCode } from "lucide-react";
 import { Html5Qrcode } from "html5-qrcode";
 import OnlineReceivePage from "./OnlineReceivePage";
 
-function readLocator(value: string): string | null {
+function readLocator(value: string): { locator: string; facilityId: string | null } | null {
   const input = value.trim();
   if (!input) return null;
   try {
     const parsed = new URL(input);
     if (parsed.pathname !== "/receive") return null;
-    return parsed.searchParams.get("locator");
+    const locator = parsed.searchParams.get("locator");
+    const facilityId = parsed.searchParams.get("facility");
+    if (!locator) return null;
+    if (facilityId && !/^[0-9a-f-]{36}$/i.test(facilityId)) return null;
+    return { locator, facilityId };
   } catch {
-    return /^[A-Za-z0-9_-]{30,200}$/.test(input) ? input : null;
+    return /^[A-Za-z0-9_-]{30,200}$/.test(input) ? { locator: input, facilityId: null } : null;
   }
 }
 
 export default function ReceivePage() {
   const [locator, setLocator] = useState(() => new URLSearchParams(window.location.search).get("locator") ?? "");
+  const [facilityId, setFacilityId] = useState(() => new URLSearchParams(window.location.search).get("facility"));
   const [manual, setManual] = useState("");
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState("");
@@ -37,7 +42,8 @@ export default function ReceivePage() {
               setError("That QR code is not a Handrail transfer link.");
               return;
             }
-            setLocator(value);
+            setLocator(value.locator);
+            setFacilityId(value.facilityId);
             setScanning(false);
             scanner?.stop().catch(() => {});
           },
@@ -56,7 +62,7 @@ export default function ReceivePage() {
     };
   }, [scanning]);
 
-  if (locator) return <OnlineReceivePage locator={locator}/>;
+  if (locator) return <OnlineReceivePage locator={locator} facilityId={facilityId}/>;
 
   function submitManual() {
     const value = readLocator(manual);
@@ -65,8 +71,9 @@ export default function ReceivePage() {
       return;
     }
     setError("");
-    setLocator(value);
-    window.history.replaceState({}, "", "/receive?locator=" + encodeURIComponent(value));
+    setLocator(value.locator);
+    setFacilityId(value.facilityId);
+    window.history.replaceState({}, "", "/receive?locator=" + encodeURIComponent(value.locator) + (value.facilityId ? "&facility=" + encodeURIComponent(value.facilityId) : ""));
   }
 
   return <div className="min-h-screen bg-[#f4f6fa] px-4 py-6 sm:px-6">
