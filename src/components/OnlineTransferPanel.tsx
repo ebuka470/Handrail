@@ -40,6 +40,7 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
       if (!locator) throw new Error("The transfer service did not return a locator.");
       const url = new URL("/receive", window.location.origin);
       url.searchParams.set("locator", locator);
+      url.searchParams.set("facility", handoff.recipient_facility_id);
       const image = await QRCode.toDataURL(url.toString(), { errorCorrectionLevel: "M", margin: 2, width: 360 });
       setCreated({
         transfer_id: String(data.transfer_id),
@@ -88,7 +89,7 @@ export default function OnlineTransferPanel({ handoff, versionNumber, canCreate,
     {!canGenerate && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">{versionNumber !== handoff.current_version ? "Only the current version can be transferred." : handoff.status !== "dispatched" ? "Dispatch this handoff after clinician review before creating an online transfer." : "Only the sending facility can create an online transfer."}</p>}
     <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-900">
       <p className="font-bold">Two-part transfer link</p>
-      <p className="mt-1">The QR contains only an opaque locator. The PIN is separate and must be shared through a different channel.</p>
+      <p className="mt-1">The QR contains the transfer locator and receiving facility ID, but no patient details or PIN. The PIN is separate and must be shared through a different channel.</p>
     </div>
     <button className="btn-primary mt-3 w-full inline-flex items-center justify-center gap-2" disabled={!canGenerate || busy} onClick={generate}>
       {busy ? <Loader2 size={15} className="animate-spin"/> : <QrCode size={15}/>}

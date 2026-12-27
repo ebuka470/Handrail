@@ -136,6 +136,9 @@ function App(){
   if(loadedFor!==user.id)return <LoadingScreen/>;
   const inviteToken=new URLSearchParams(location.hash.replace(/^#/,"")).get("invite") || new URLSearchParams(location.search).get("invite");
   if(inviteToken)return <InviteAcceptScreen token={inviteToken}/>;
+  const claimFacilityId=new URLSearchParams(location.search).get("claimFacility");
+  const claimHandoffId=new URLSearchParams(location.search).get("claimHandoff");
+  if(claimFacilityId&&claimHandoffId)return <FacilityClaimScreen facilityId={claimFacilityId} handoffId={claimHandoffId}/>;
   if(!facility)return <FacilitySetup onCreate={createFacility} busy={busy} email={user.email??""} onSignOut={signOut}/>;
 
   const nav=[
@@ -202,6 +205,28 @@ function InviteAcceptScreen({token}:{token:string}){
  async function accept(){if(!supabase)return;setBusy(true);setError("");const {error}=await supabase.rpc("accept_facility_invite",{invite_token:token});setBusy(false);if(error){setError(error.message);return}setDone(true);window.location.replace(window.location.origin);}
  return <div className="flex min-h-screen items-center justify-center bg-[#eef3f9] p-4"><div className="panel w-full max-w-md p-7"><Brand/><h1 className="mt-7 text-2xl font-extrabold">Join a facility</h1><p className="mt-2 text-sm leading-6 text-slate-500">This invitation is single-use, expires after seven days, and only works for the email address it was created for. Make sure you are signed in with that email.</p>{error&&<div className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}<button className="btn-primary mt-6 w-full" onClick={accept} disabled={busy||done}>{busy?"Verifying invitation…":done?"Accepted":"Accept invitation"}</button><p className="mt-4 text-xs text-slate-400">Facility membership grants facility access; it does not independently verify professional licensure.</p></div></div>
 }
+
+function FacilityClaimScreen({facilityId,handoffId}:{facilityId:string;handoffId:string}){
+ const [facility,setFacility]=useState<{id:string;name:string;city:string|null;state:string|null;claimed_at:string|null}|null>(null);
+ const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [loading,setLoading]=useState(true);
+ useEffect(()=>{let alive=true;(async()=>{if(!supabase){setError("Handrail is not connected.");setLoading(false);return}
+  const {data,error}=await supabase.from("facilities").select("id,name,city,state,claimed_at").eq("id",facilityId).maybeSingle();
+  if(!alive)return;if(error||!data){setError(error?.message||"This facility reference could not be found.");setLoading(false);return}
+  setFacility(data as typeof facility);setLoading(false);
+ })();return()=>{alive=false}},[facilityId]);
+ async function claim(){if(!supabase)return;setBusy(true);setError("");const {error}=await supabase.rpc("claim_handoff_facility",{target_facility:facilityId,target_handoff:handoffId});setBusy(false);
+  if(error){setError(error.message);return}window.location.replace("/")}
+ return <div className="flex min-h-screen items-center justify-center bg-[#eef3f9] p-4"><section className="panel w-full max-w-lg p-7 sm:p-9"><Brand/>
+  <p className="mt-8 text-xs font-bold uppercase tracking-[.15em] text-brand-600">Receiving facility</p><h1 className="mt-2 text-2xl font-extrabold">Register this facility</h1>
+  <p className="mt-2 text-sm leading-6 text-slate-500">The handoff has already been received. You can now associate this facility with your Handrail account for future handoffs.</p>
+  {loading?<p className="mt-5 text-sm text-slate-500">Loading facility details…</p>:facility?<div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="font-bold">{facility.name}</p><p className="mt-1 text-xs text-slate-500">{[facility.city,facility.state].filter(Boolean).join(", ")||"Location not provided"}</p><p className="mt-2 break-all text-[10px] text-slate-400">Facility ID: {facility.id}</p></div>:null}
+  {facility?.claimed_at?<div className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">This facility has already been registered. Sign in with an existing facility account to continue.</div>:null}
+  {error&&<p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+  {!loading&&facility&&!facility.claimed_at&&<button className="btn-primary mt-5 w-full" disabled={busy} onClick={claim}>{busy?"Registering facility…":"Register this facility"}</button>}
+  <p className="mt-4 text-[11px] leading-5 text-slate-400">Registration links this facility record to your account. It does not independently verify the facility or professional credentials.</p>
+  <button className="mt-5 w-full text-xs font-semibold text-slate-500" onClick={()=>window.location.replace("/")}>Return to Handrail</button>
+ </section></div>
+}
 function Brand({compact=false}:{compact?:boolean}){return <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-500 text-white shadow-sm"><HeartPulse size={22}/></div>{!compact&&<div><div className="display text-[20px] font-extrabold leading-none text-ink">Handrail</div><div className="mt-1 text-[10px] font-semibold tracking-[.11em] text-slate-400">CARE, CONNECTED</div></div>}</div>}
 function LoadingScreen(){return <div className="flex min-h-screen items-center justify-center"><div className="text-center"><div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-brand-100 border-t-brand-500"/><p className="mt-4 text-sm text-slate-500">Preparing your facility…</p></div></div>}
 function ConfigScreen(){return <div className="flex min-h-screen items-center justify-center p-5"><div className="panel w-full max-w-lg p-8"><Brand/><h1 className="mt-8 text-2xl font-extrabold">Connect Handrail</h1><p className="mt-2 text-sm leading-6 text-slate-500">Add the Supabase project URL and publishable key to your deployment environment to activate authentication and data access.</p><div className="mt-5 rounded-xl bg-slate-50 p-4 font-mono text-xs leading-6 text-slate-600">VITE_SUPABASE_URL<br/>VITE_SUPABASE_PUBLISHABLE_KEY</div><p className="mt-4 text-xs text-slate-400">Never add a Supabase secret or service-role key to browser environment variables.</p></div></div>}
@@ -210,7 +235,9 @@ function AuthScreen(){
  const [mode,setMode]=useState<"signin"|"signup"|"join">("signin");const [email,setEmail]=useState("");const [password,setPassword]=useState("");const [name,setName]=useState("");const [code,setCode]=useState("");const [msg,setMsg]=useState("");const [busy,setBusy]=useState(false);
  const up=mode!=="signin";
  async function submit(e:FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);setMsg("");
-  const target=mode==="join"?"/#invite="+encodeURIComponent(code.trim()):"/";
+  const claimFacility=new URLSearchParams(window.location.search).get("claimFacility");
+  const claimHandoff=new URLSearchParams(window.location.search).get("claimHandoff");
+  const target=mode==="join"?"/#invite="+encodeURIComponent(code.trim()):claimFacility&&claimHandoff?"/?claimFacility="+encodeURIComponent(claimFacility)+"&claimHandoff="+encodeURIComponent(claimHandoff):"/";
   navigate(target,{replace:true});
   const r=up?await supabase.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:window.location.origin+target}}):await supabase.auth.signInWithPassword({email,password});
   setBusy(false);

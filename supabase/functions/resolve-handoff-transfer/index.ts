@@ -41,6 +41,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = String(body.action || "");
     const locator = typeof body.locator === "string" ? body.locator : "";
+    const facilityId = typeof body.facility_id === "string" ? body.facility_id : "";
     if (!locator || locator.length > 200) return response(400, { error: "A valid transfer locator is required." });
 
     const locatorHash = await sha256(locator);
@@ -48,6 +49,7 @@ Deno.serve(async (req: Request) => {
       .select("id,handoff_id,handoff_version_id,sender_facility_id,recipient_facility_id,locator_hash,secret_hash,secret_salt,grant_hash,grant_expires_at,guest_access_enabled,status,failed_attempts,locked_until,expires_at,authorized_user_id")
       .eq("locator_hash", locatorHash).maybeSingle();
     if (transferError || !transfer) return response(404, { error: "This transfer link is invalid or unavailable." });
+    if (facilityId && facilityId !== transfer.recipient_facility_id) return response(400, { error: "This QR code does not match the receiving facility recorded for this transfer." });
 
     if (transfer.status === "revoked" || transfer.status === "expired" || Date.now() > Date.parse(transfer.expires_at)) {
       if (transfer.status !== "revoked" && transfer.status !== "expired") {
@@ -225,11 +227,13 @@ Deno.serve(async (req: Request) => {
       if (handoffError || !handoff || handoff.status === "cancelled") {
         return response(409, { error: "The handoff is no longer available for this transfer." });
       }
-      const [{ data: version, error: versionError }, { data: patient, error: patientError }, { data: documents }, { data: intelligence }] = await Promise.all([
+      const [{ data: version, error: versionError }, { data: patient, error: patientError }, { data: documents }, { data: intelligence }, { data: recipientFacility }, { count: recipientMemberCount }] = await Promise.all([
         admin.from("handoff_versions").select("*").eq("id", transfer.handoff_version_id).single(),
         admin.from("patients").select("id,given_name,family_name,date_of_birth,sex,local_reference").eq("id", handoff.patient_id).single(),
         admin.from("documents").select("id,file_name,mime_type,file_size,storage_path").eq("handoff_version_id", transfer.handoff_version_id).eq("status", "available"),
         admin.from("handoff_intelligence").select("summary").eq("handoff_version_id", transfer.handoff_version_id).maybeSingle(),
+        admin.from("facilities").select("id,name,city,state,claimed_at").eq("id", transfer.recipient_facility_id).single(),
+        admin.from("facility_memberships").select("id", { count: "exact", head: true }).eq("facility_id", transfer.recipient_facility_id).eq("active", true),
       ]);
       if (versionError || patientError || !version || !patient || handoff.current_version !== version.version_number) {
         return response(409, { error: "The handoff version is no longer available for this transfer." });
@@ -261,7 +265,7 @@ Deno.serve(async (req: Request) => {
       return response(200, {
         handoff: { id: handoff.id, status: handoff.status, version: version.version_number },
         sender_facility: transfer.sender_facility_id,
-        recipient_facility: transfer.recipient_facility_id,
+        recipient_facility: { id: transfer.recipient_facility_id, name: recipientFacility?.name ?? "Receiving facility", city: recipientFacility?.city ?? null, state: recipientFacility?.state ?? null, claimed: Boolean(recipientFacility?.claimed_at) || (recipientMemberCount ?? 0) > 0 },
         patient,
         clinical_record: {
           referral_reason: version.referral_reason,

@@ -233,6 +233,8 @@ export type Database = {
       }
       facilities: {
         Row: {
+          claimed_at: string | null
+          claimed_by: string | null
           address: string | null
           city: string | null
           country: string
@@ -1202,6 +1204,7 @@ export type Database = {
         }
         Returns: string
       }
+      claim_handoff_facility: { Args: { target_facility: string; target_handoff: string }; Returns: string }
       create_handoff_to_named_facility: {
         Args: { patient_id: string; recipient_facility_name: string; referral_reason: string; recipient_facility_city?: string; recipient_facility_state?: string; clinical_summary?: string; history_of_presenting_illness?: string; relevant_history?: string; medications?: string; allergies?: string; observations?: Json; requested_action?: string; urgency?: string }
         Returns: string

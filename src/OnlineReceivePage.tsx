@@ -17,9 +17,10 @@ type FullPacket = {
   documents: { id: string; file_name: string; mime_type: string; file_size: number; signed_url: string | null }[];
   assurance: string;
   access_expires_at: string;
+  recipient_facility: { id: string; name: string; city: string | null; state: string | null; claimed: boolean };
 };
 
-export default function OnlineReceivePage({ locator }: { locator: string }) {
+export default function OnlineReceivePage({ locator, facilityId }: { locator: string; facilityId: string | null }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [passcode, setPasscode] = useState("");
   const [packet, setPacket] = useState<FullPacket | null>(null);
@@ -33,7 +34,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
     (async () => {
       if (!supabase) { setError("Handrail is not connected to its secure transfer service."); return; }
       const { data, error } = await supabase.functions.invoke("resolve-handoff-transfer", {
-        body: { action: "preview", locator },
+        body: { action: "preview", locator, facility_id: facilityId },
       });
       if (!alive) return;
       if (error || data?.error) setError(data?.error || error?.message || "Could not load this transfer.");
@@ -47,7 +48,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
     setBusy(true);
     setError("");
     const { data: unlocked, error: unlockError } = await supabase.functions.invoke("resolve-handoff-transfer", {
-      body: { action: "unlock", locator, passcode },
+      body: { action: "unlock", locator, passcode, facility_id: facilityId },
     });
     if (unlockError || unlocked?.error) {
       setBusy(false);
@@ -56,7 +57,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
     }
     setGrantToken(String(unlocked.grant_token || ""));
     const { data: full, error: fullError } = await supabase.functions.invoke("resolve-handoff-transfer", {
-      body: { action: "full", locator, grant_token: unlocked.grant_token },
+      body: { action: "full", locator, grant_token: unlocked.grant_token, facility_id: facilityId },
     });
     setBusy(false);
     if (fullError || full?.error) {
@@ -72,7 +73,7 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
     setBusy(true);
     setError("");
     const { data, error } = await supabase.functions.invoke("resolve-handoff-transfer", {
-      body: { action: "acknowledge", locator, grant_token: grantToken },
+      body: { action: "acknowledge", locator, grant_token: grantToken, facility_id: facilityId },
     });
     setBusy(false);
     if (error || data?.error) {
@@ -128,6 +129,12 @@ export default function OnlineReceivePage({ locator }: { locator: string }) {
               <button className="btn-primary mt-3 w-full" disabled={busy} onClick={acknowledge}>{busy ? "Recording receipt…" : "Acknowledge version " + packet.handoff.version}</button>
             </div>}
           </div>
+          {receipt && !packet.recipient_facility.claimed && <div className="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-4">
+            <div className="flex items-center gap-2 text-sm font-bold text-blue-900"><ShieldCheck size={16}/>Register your receiving facility</div>
+            <p className="mt-2 text-xs leading-5 text-blue-900">You have received the handoff for <strong>{packet.recipient_facility.name}</strong>. Register this facility now to associate it with a Handrail account. Registration is optional and does not affect the handoff you just received.</p>
+            <a className="btn-primary mt-3 inline-flex w-full justify-center" href={"/?claimFacility="+encodeURIComponent(packet.recipient_facility.id)+"&claimHandoff="+encodeURIComponent(packet.handoff.id)}>Register facility</a>
+          </div>}
+          {receipt && packet.recipient_facility.claimed && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">This receiving facility is already registered with Handrail.</p>}
           <div className="mt-6 border-t border-slate-100 pt-4">
             <h2 className="font-extrabold">Supporting documents</h2>
             {packet.documents.length ? <div className="mt-3 space-y-2">{packet.documents.map(doc => <a key={doc.id} href={doc.signed_url || undefined} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border border-slate-100 p-3 text-sm font-semibold text-brand-700">
