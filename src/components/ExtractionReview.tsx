@@ -69,7 +69,11 @@ export default function ExtractionReview({ document, canReview, onNotice, onAppl
     const { data, error } = await supabase.functions.invoke("extract-document", { body: { document_id: document.id } });
     setBusy(false);
     if (error) {
-      onNotice({ kind: "error", text: error.message || "Could not start extraction." });
+      let message = error.message || "Could not start extraction.";
+      if (error.context && typeof error.context.json === "function") {
+        try { message = (await error.context.clone().json())?.error || message; } catch { /* retain SDK message */ }
+      }
+      onNotice({ kind: "error", text: message });
       return;
     }
     if (data?.error) {
