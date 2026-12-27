@@ -12,6 +12,7 @@ export default function PatientAIAuthorization({ patientId, facilityId, canManag
 }) {
   const [basis, setBasis] = useState("patient_consent");
   const [reference, setReference] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [recorded, setRecorded] = useState(false);
 
@@ -21,6 +22,10 @@ export default function PatientAIAuthorization({ patientId, facilityId, canManag
       onNotice({ kind: "error", text: "Enter the reference for the patient's consent or other legal authority." });
       return;
     }
+    if (!confirmed) {
+      onNotice({ kind: "error", text: "Confirm that the referenced consent or legal authority is valid for this processing." });
+      return;
+    }
     setBusy(true);
     const { data, error } = await supabase.functions.invoke("record-ai-authorization", {
       body: {
@@ -28,13 +33,15 @@ export default function PatientAIAuthorization({ patientId, facilityId, canManag
         facility_id: facilityId,
         consent_basis: basis,
         consent_evidence_reference: reference.trim(),
+        authorization_confirmed: confirmed,
       },
     });
     setBusy(false);
     if (error || data?.error) {
       let message = data?.error || error?.message || "Could not record patient AI authorisation.";
-      if (error?.context && typeof error.context.json === "function") {
-        try { message = (await error.context.clone().json())?.error || message; } catch { /* retain fallback */ }
+      const response = (error as unknown as { context?: Response } | null)?.context;
+      if (response && typeof response.clone === "function") {
+        try { message = (await response.clone().json())?.error || message; } catch { /* retain fallback */ }
       }
       onNotice({ kind: "error", text: message });
       return;
@@ -54,8 +61,9 @@ export default function PatientAIAuthorization({ patientId, facilityId, canManag
         <option value="legal_authority">Other legal authority</option>
       </select>
       <label className="label mt-3">Consent or authority record reference</label>
-      <input className="field" value={reference} onChange={event => setReference(event.target.value)} maxLength={180} placeholder="Enter the facility record reference"/>
-      <button className="btn-primary mt-3 inline-flex items-center gap-2" disabled={busy || recorded} onClick={submit}>
+      <input className="field" value={reference} onChange={event => { setReference(event.target.value); setConfirmed(false); }} maxLength={180} placeholder="Enter the facility record reference"/>
+      <label className="mt-3 flex items-start gap-2 text-xs leading-5 text-slate-600"><input type="checkbox" className="mt-1" checked={confirmed} onChange={event => setConfirmed(event.target.checked)}/>I confirm this reference identifies valid consent or another legal authority for this patient's information to be processed by the configured external AI provider.</label>
+      <button className="btn-primary mt-3 inline-flex items-center gap-2" disabled={busy || recorded || !confirmed} onClick={submit}>
         {busy ? <Loader2 size={14} className="animate-spin"/> : <FileCheck2 size={14}/>}
         {recorded ? "Authorisation recorded" : "Record authorisation"}
       </button>
