@@ -197,6 +197,7 @@ The contextual sources may contain earlier AI extraction; treat them as provisio
       body: JSON.stringify({
         contents: [{ role: "user", parts: [
           { text: prompt },
+          { text: "Current handoff fields and other attached-document context (provisional unless clinician-reviewed): " + JSON.stringify(contextualSources) },
           { inline_data: { mime_type: document.mime_type, data: toBase64(bytes) } },
         ] }],
         generationConfig: { temperature: 0.1, maxOutputTokens: 2048, responseMimeType: "application/json" },
