@@ -181,7 +181,7 @@ export default function ExtractionReview({ document, canReview, onNotice, onAppl
         <div className="rounded-lg bg-white p-3">
           <label className="label">Observations (JSON object)</label>
           <textarea className="field min-h-[100px] font-mono text-xs" disabled={!canReview || isReviewed} value={observations} onChange={e => setObservations(e.target.value)}/>
-          {record?.extracted_data?.fields?.observations?.suggested_value && <div className="mt-3 rounded-lg border border-indigo-100 bg-indigo-50 p-3">
+          {record?.extracted_data?.fields?.observations?.suggested_value != null && <div className="mt-3 rounded-lg border border-indigo-100 bg-indigo-50 p-3">
             <p className="text-[10px] font-bold uppercase tracking-wide text-indigo-700">Context-based AI suggestion · not yet applied</p>
             <pre className="mt-1 whitespace-pre-wrap text-xs text-slate-800">{JSON.stringify(record.extracted_data.fields.observations.suggested_value, null, 2)}</pre>
             {record.extracted_data.fields.observations.suggestion_reason && <p className="mt-2 text-[11px] leading-5 text-slate-600">{record.extracted_data.fields.observations.suggestion_reason}</p>}
