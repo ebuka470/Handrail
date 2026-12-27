@@ -137,7 +137,8 @@ function App(){
   const inviteToken=new URLSearchParams(location.hash.replace(/^#/,"")).get("invite") || new URLSearchParams(location.search).get("invite");
   if(inviteToken)return <InviteAcceptScreen token={inviteToken}/>;
   const claimFacilityId=new URLSearchParams(location.search).get("claimFacility");
-  if(claimFacilityId)return <FacilityClaimScreen facilityId={claimFacilityId}/>;
+  const claimHandoffId=new URLSearchParams(location.search).get("claimHandoff");
+  if(claimFacilityId&&claimHandoffId)return <FacilityClaimScreen facilityId={claimFacilityId} handoffId={claimHandoffId}/>;
   if(!facility)return <FacilitySetup onCreate={createFacility} busy={busy} email={user.email??""} onSignOut={signOut}/>;
 
   const nav=[
@@ -205,7 +206,7 @@ function InviteAcceptScreen({token}:{token:string}){
  return <div className="flex min-h-screen items-center justify-center bg-[#eef3f9] p-4"><div className="panel w-full max-w-md p-7"><Brand/><h1 className="mt-7 text-2xl font-extrabold">Join a facility</h1><p className="mt-2 text-sm leading-6 text-slate-500">This invitation is single-use, expires after seven days, and only works for the email address it was created for. Make sure you are signed in with that email.</p>{error&&<div className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}<button className="btn-primary mt-6 w-full" onClick={accept} disabled={busy||done}>{busy?"Verifying invitation…":done?"Accepted":"Accept invitation"}</button><p className="mt-4 text-xs text-slate-400">Facility membership grants facility access; it does not independently verify professional licensure.</p></div></div>
 }
 
-function FacilityClaimScreen({facilityId}:{facilityId:string}){
+function FacilityClaimScreen({facilityId,handoffId}:{facilityId:string;handoffId:string}){
  const [facility,setFacility]=useState<{id:string;name:string;city:string|null;state:string|null;claimed_at:string|null}|null>(null);
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [loading,setLoading]=useState(true);
  useEffect(()=>{let alive=true;(async()=>{if(!supabase){setError("Handrail is not connected.");setLoading(false);return}
@@ -213,7 +214,7 @@ function FacilityClaimScreen({facilityId}:{facilityId:string}){
   if(!alive)return;if(error||!data){setError(error?.message||"This facility reference could not be found.");setLoading(false);return}
   setFacility(data as typeof facility);setLoading(false);
  })();return()=>{alive=false}},[facilityId]);
- async function claim(){if(!supabase)return;setBusy(true);setError("");const {error}=await supabase.rpc("claim_handoff_facility",{target_facility:facilityId});setBusy(false);
+ async function claim(){if(!supabase)return;setBusy(true);setError("");const {error}=await supabase.rpc("claim_handoff_facility",{target_facility:facilityId,target_handoff:handoffId});setBusy(false);
   if(error){setError(error.message);return}window.location.replace("/")}
  return <div className="flex min-h-screen items-center justify-center bg-[#eef3f9] p-4"><section className="panel w-full max-w-lg p-7 sm:p-9"><Brand/>
   <p className="mt-8 text-xs font-bold uppercase tracking-[.15em] text-brand-600">Receiving facility</p><h1 className="mt-2 text-2xl font-extrabold">Register this facility</h1>
