@@ -10,6 +10,7 @@ Deno.serve(async(req:Request)=>{
  const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
  try{const b=await req.json(),patientId=String(b.patient_id||""),facilityId=String(b.facility_id||""),basis=String(b.consent_basis||""),evidence=String(b.consent_evidence_reference||"").trim();
  if(!/^[0-9a-f-]{36}$/i.test(patientId)||!["patient_consent","guardian_consent","legal_authority"].includes(basis)||evidence.length<4)return reply(400,{error:"A documented authorization basis and evidence reference are required."});
+ if(b.authorization_confirmed!==true)return reply(400,{error:"Confirm that the referenced consent or legal authority is valid for external AI processing."});
  const {data:member}=await admin.from("facility_memberships").select("id").eq("facility_id",facilityId).eq("user_id",user.id).eq("active",true).in("role",["owner","admin","clinician"]).maybeSingle();if(!member)return reply(403,{error:"Only authorized clinical staff can record this authorization."});
  const {data:patient}=await admin.from("patients").select("id").eq("id",patientId).eq("facility_id",facilityId).single();if(!patient)return reply(404,{error:"Patient not found at this facility."});
  const {error}=await admin.from("patient_ai_authorizations").upsert({patient_id:patientId,facility_id:facilityId,consent_basis:basis,consent_evidence_reference:evidence,recorded_by:user.id,recorded_at:new Date().toISOString(),revoked_at:null},{onConflict:"patient_id,facility_id"});
