@@ -300,49 +300,7 @@ export type Database = {
         }
         Relationships: []
       }
-      facility_ai_governance: {
-        Row: {
-          approval_reference: string | null
-          approved_at: string | null
-          approved_by: string | null
-          external_ai_enabled: boolean
-          facility_id: string
-          model: string | null
-          provider: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          approval_reference?: string | null
-          approved_at?: string | null
-          approved_by?: string | null
-          external_ai_enabled?: boolean
-          facility_id: string
-          model?: string | null
-          provider?: string | null
-          updated_at?: string
-        }
-        Update: {
-          approval_reference?: string | null
-          approved_at?: string | null
-          approved_by?: string | null
-          external_ai_enabled?: boolean
-          facility_id?: string
-          model?: string | null
-          provider?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "facility_ai_governance_facility_id_fkey"
-            columns: ["facility_id"]
-            isOneToOne: true
-            referencedRelation: "facilities"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      facility_device_keys: {
+facility_device_keys: {
         Row: {
           approved_at: string | null
           approved_by: string | null
@@ -943,56 +901,7 @@ export type Database = {
           },
         ]
       }
-      patient_ai_authorizations: {
-        Row: {
-          consent_basis: string
-          consent_evidence_reference: string
-          facility_id: string
-          id: string
-          patient_id: string
-          recorded_at: string
-          recorded_by: string
-          revoked_at: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          consent_basis: string
-          consent_evidence_reference: string
-          facility_id: string
-          id?: string
-          patient_id: string
-          recorded_at?: string
-          recorded_by: string
-          revoked_at?: string | null
-        }
-        Update: {
-          consent_basis?: string
-          consent_evidence_reference?: string
-          facility_id?: string
-          id?: string
-          patient_id?: string
-          recorded_at?: string
-          recorded_by?: string
-          revoked_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "patient_ai_authorizations_facility_id_fkey"
-            columns: ["facility_id"]
-            isOneToOne: false
-            referencedRelation: "facilities"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "patient_ai_authorizations_patient_id_fkey"
-            columns: ["patient_id"]
-            isOneToOne: false
-            referencedRelation: "patients"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      patient_portal_access: {
+patient_portal_access: {
         Row: {
           consent_basis: string
           consent_evidence_reference: string
@@ -1181,11 +1090,7 @@ export type Database = {
         Args: { target_handoff: string; target_version: number }
         Returns: undefined
       }
-      can_process_ai: {
-        Args: { target_facility: string; target_patient: string }
-        Returns: boolean
-      }
-      create_facility: {
+create_facility: {
         Args: {
           facility_address?: string
           facility_city?: string

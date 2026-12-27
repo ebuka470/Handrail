@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Copy, MailPlus, UserMinus } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Facility } from "../types";
-import FacilityAIGovernance from "./FacilityAIGovernance";
 
 type Member = { user_id:string; role:string; profiles?:{display_name:string|null;email:string|null}|{display_name:string|null;email:string|null}[]|null };
 type Props = { facility:Facility; userId:string; onNotice:(n:{kind:"error"|"success";text:string}|null)=>void };
@@ -57,8 +56,7 @@ export default function FacilityAdmin({facility,userId,onNotice}:Props){
 
  const profile=(m:Member)=>Array.isArray(m.profiles)?m.profiles[0]:m.profiles;
  return <div className="mx-auto max-w-2xl space-y-3">
-  <div><p className="text-[11px] font-bold uppercase tracking-[.16em] text-brand-600">Facility administration</p><h1 className="mt-1 text-3xl font-extrabold text-ink">Facility & Settings</h1><p className="mt-2 text-sm text-slate-500">Manage staff access and AI processing governance.</p></div>
-  <FacilityAIGovernance facilityId={facility.id} canManage={isAdmin} onNotice={onNotice}/>
+  <div><p className="text-[11px] font-bold uppercase tracking-[.16em] text-brand-600">Facility administration</p><h1 className="mt-1 text-3xl font-extrabold text-ink">Facility & Settings</h1><p className="mt-2 text-sm text-slate-500">Manage staff access and facility membership.</p></div>
   <section className="panel p-5 sm:p-6">
    <div className="flex items-center justify-between gap-3"><div><h2 className="font-extrabold">Staff Members</h2><p className="mt-1 text-xs text-slate-500">Facility membership controls access to this facility’s records; it does not independently prove clinical licensure.</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{members.length} active</span></div>
    {loading?<p className="py-6 text-sm text-slate-400">Loading team…</p>:<div className="mt-4 divide-y divide-slate-100">{members.map(m=>{const p=profile(m);return <div key={m.user_id} className="flex flex-wrap items-center gap-3 py-3"><div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{(p?.display_name||p?.email||"U").slice(0,1).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{p?.display_name||"Handrail member"}</p><p className="truncate text-xs text-slate-500">{p?.email||m.user_id}</p></div><span className="text-xs font-semibold capitalize text-slate-500">{m.role}</span>{isAdmin&&m.role!=="owner"&&(isOwner||m.role!=="admin")&&<div className="flex items-center gap-2"><select className="field !w-auto !py-2 text-xs" value={m.role} disabled={busy} onChange={e=>updateRole(m,e.target.value)}><option value="clinician">Clinician</option><option value="coordinator">Coordinator</option><option value="viewer">Viewer</option>{isOwner&&<option value="admin">Admin</option>}</select><button title="Remove member" className="rounded-lg p-2 text-red-500 hover:bg-red-50" disabled={busy} onClick={()=>removeMember(m)}><UserMinus size={16}/></button></div>}</div>})}</div>}
