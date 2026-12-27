@@ -93,33 +93,6 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (!membership) return reply(403, { error: "Only authorized clinical staff at the sending facility can extract this document." });
 
-    const { data: aiAllowed, error: governanceError } = await admin.rpc("can_process_ai", {
-      target_facility: handoff.sender_facility_id,
-      target_patient: handoff.patient_id,
-    });
-    if (governanceError) {
-      console.error("AI governance check failed", governanceError.message);
-      return reply(500, { code: "AI_GOVERNANCE_CHECK_FAILED", error: "Could not verify the facility's AI processing approval. Please retry or contact your administrator." });
-    }
-    if (aiAllowed !== true) {
-      const { data: facilityApproval } = await admin.from("facility_ai_governance")
-        .select("external_ai_enabled,approval_reference,approved_by,approved_at")
-        .eq("facility_id", handoff.sender_facility_id)
-        .maybeSingle();
-      const facilityApproved = facilityApproval?.external_ai_enabled === true &&
-        !!facilityApproval.approval_reference && !!facilityApproval.approved_by && !!facilityApproval.approved_at;
-      if (!facilityApproved) {
-        return reply(403, {
-          code: "FACILITY_AI_APPROVAL_REQUIRED",
-          error: "External AI processing is not enabled for this facility. A facility owner or administrator must complete AI processing governance in Facility & Access settings.",
-        });
-      }
-      return reply(403, {
-        code: "PATIENT_AI_AUTHORIZATION_REQUIRED",
-        error: "Patient-specific AI authorisation has not been recorded for this patient. Record the applicable consent or legal authority reference before extracting this document.",
-      });
-    }
-
     const allowed = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
     if (!allowed.includes(document.mime_type)) return reply(415, { error: "This file type is not supported for extraction." });
     if (Number(document.file_size) > 10 * 1024 * 1024) return reply(413, { error: "AI extraction supports files up to 10 MB. The document remains available for manual review." });
